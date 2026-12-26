@@ -1,0 +1,108 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de Aplicativos</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+}
+
+header {
+  background: #17243a;
+  padding: 30px 20px;
+  text-align: center;
+}
+
+main {
+  max-width: 1000px;
+  margin: auto;
+  padding: 25px;
+}
+
+.apps {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.card {
+  background: #1e293b;
+  padding: 25px;
+  border-radius: 12px;
+}
+
+.card a {
+  display: block;
+  background: #2563eb;
+  color: white;
+  text-decoration: none;
+  padding: 12px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+footer {
+  text-align: center;
+  padding: 30px;
+  color: #94a3b8;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Central de Aplicativos</h1>
+  <p></p>
+</header>
+
+<main>
+  <h2>Meus Aplicativos</h2>
+
+  <div class="apps">
+
+    <div class="card">
+      <h3>Controle Finamceiro</h3>
+      <p> </p>
+      <a href="./app-Controle Finamceiro/">Abrir</a>
+    </div>
+
+    <div class="card">
+      <h3>Estudo/h3>
+      <p></p>
+      <a href="./app-Estudo/">Abrir</a>
+    </div>
+
+    <div class="card">
+      <h3>Mercado</h3>
+      <p>.</p>
+      <a href="./app-Mercado/">Abrir</a>
+    </div>
+
+    <div class="card">
+      <h3>Metas</h3>
+      <p></p>
+      <a href="./app-Metas/">Abrir</a>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  Central de Aplicativos
+</footer>
+
+</body>
+</html>
