@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cofrinhos</title>
+<meta name="claude:search" content="Controle de metas de poupança com depósitos progressivos. Toque num depósito para marcar e gravar a data; calcula acumulado, faltante, dias, semanas e meses. Lista em duas colunas.">
+<style>
+:root{--bg:#f1f3f8;--card:#fff;--tx:#1d2230;--mu:#687085;--ac:#0a72e8;--ln:#e1e5ee;--sh:0 4px 14px #1d22301a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#24272d;--card:#2d3138;--tx:#f2f4f8;--mu:#a0a7b4;--ac:#1e90ff;--ln:#3b404a;--sh:4px 4px 12px #0005,-3px -3px 10px #ffffff08}}
+:root[data-theme=dark]{--bg:#24272d;--card:#2d3138;--tx:#f2f4f8;--mu:#a0a7b4;--ac:#1e90ff;--ln:#3b404a;--sh:4px 4px 12px #0005,-3px -3px 10px #ffffff08}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:14px 14px 100px}h1{margin:0;flex:1;font-size:1.15rem}h2{font-size:1rem;margin:18px 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:10px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:9px 13px;min-width:0}
+button{cursor:pointer}button:disabled{opacity:.6}button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}input,select{width:100%}
+label,small{color:var(--mu);display:block;font-size:.8rem}.on{background:var(--ac);border-color:var(--ac);color:#fff}.on small{color:#fff}
+#tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 2px}#tabs button{white-space:nowrap;border-radius:20px}
+.box{background:var(--card);border-radius:18px;padding:14px;box-shadow:var(--sh);margin-bottom:12px;min-width:0}
+#ring{width:min(230px,70vw);aspect-ratio:1;margin:6px auto 16px;border-radius:50%;padding:14px;box-shadow:var(--sh)}
+#ring>div{height:100%;border-radius:50%;background:var(--bg);display:grid;place-content:center;text-align:center}#ring b{font-size:clamp(1.3rem,7vw,1.8rem)}
+#res b{display:block;font-size:1.1rem}
+svg{width:100%;height:120px;display:block}
+.donut{display:flex;gap:16px;align-items:center}#pie{width:96px;aspect-ratio:1;flex:none;border-radius:50%;-webkit-mask:radial-gradient(circle,#0000 55%,#000 56%);mask:radial-gradient(circle,#0000 55%,#000 56%)}
+#leg{flex:1;min-width:0}#leg div{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:.85rem}#leg i{width:9px;height:9px;border-radius:50%;flex:none}#leg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list{grid-template-columns:repeat(auto-fill,minmax(min(125px,45%),1fr))}#list button{text-align:left}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);display:flex;justify-content:space-around;align-items:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;border:0;color:var(--mu);font-size:.8rem}nav button.sel{color:var(--ac);font-weight:700}
+#plus{width:56px;height:56px;border-radius:50%;background:var(--ac);color:#fff;font-size:1.8rem;padding:0;margin-top:-30px;box-shadow:0 6px 16px #0a72e866}
+.view{display:none;min-width:0}.view.ver{display:block}
+@media(min-width:900px){main{padding-bottom:30px}.cols{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:18px;align-items:start}.view{display:block}
+nav{left:auto;right:20px;bottom:20px;background:none;border:0;padding:0}nav .aba{display:none}#plus{margin:0}}
+.eixo{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
+</style><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17804a">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head><body><main>
+<div class="row" style="align-items:center;flex-wrap:nowrap"><h1>Controle de depósitos</h1><button id="inst" class="on" aria-expanded="false">Instalar</button></div>
+<div class="box" id="how" hidden></div>
+<div id="tabs"></div>
+<div class="cols">
+<section class="view ver">
+<div id="ring"><div id="money"></div></div>
+<div class="box g" id="res"></div>
+<h2>Evolução do valor guardado</h2><div class="box" id="chart"></div>
+<h2>Guardado por planilha</h2><div class="box donut"><div id="pie"></div><div id="leg"></div></div>
+</section>
+<section class="view"><h2 style="margin-top:0">Depósitos</h2><div class="row" id="filtro" style="margin-bottom:10px"></div>
+<div class="g" id="list"></div></section>
+<section class="view" id="det"><h2 style="margin-top:0">Ajustes da planilha</h2><div class="box g" id="cfg"></div>
+<div class="row"><button id="add" disabled>Incluir</button><button id="edit" disabled>Editar</button><button id="del" disabled>Excluir</button></div></section>
+</div>
+<small id="st" role="status">Carregando…</small>
+</main>
+<nav><button class="aba sel">Início</button><button class="aba">Depósitos</button><button id="plus" title="Marcar próximo depósito" aria-label="Marcar próximo depósito">+</button><button class="aba">Ajustes</button></nav>
+<script>
+const $=i=>document.getElementById(i),brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fields=[['nome','Nome da planilha'],['goal','Meta (R$)'],['ini','1º depósito'],['inc','Aumenta'],['cap','Até'],['big','Depois aumenta'],['days','Frequência']];
+const nova=(id,g,nome)=>({id,nome,goal:g,ini:50,inc:10,cap:500,big:100,days:7,paid:{}});
+const base=()=>[5000,10000,20000,30000].map((g,i)=>nova(String(i),g,'Meta '+g/1000+' mil'));
+let metas=base(),delArm=false;
+let cur=0,ready=false,db=null,path='',arm=0,queue=Promise.resolve();
+function plan(m){const out=[];let sum=0,v=m.ini,left=Object.keys(m.paid).length;
+ for(let n=1;n<=2000&&(sum<m.goal||left);n++){
+  const p=m.paid[n];let val=p?p.v:Math.max(0,Math.min(v,m.goal-sum));
+  if(p)left--;if(val>0){out.push({n,v:val,p});sum+=val}
+  v+=v<m.cap?m.inc:m.big}
+ return out}
+const time=(n,d)=>{const t=n*d;return{dias:t,sem:(t/7).toFixed(1).replace('.0',''),mes:(t/30.44).toFixed(1)}};
+function cell(parent,label,value){const d=document.createElement('div');d.innerHTML='<small></small><b></b>';d.children[0].textContent=label;d.children[1].textContent=value;parent.append(d)}
+let filtro=0;
+const abas=[...document.querySelectorAll('.aba')];
+function go(i){document.querySelectorAll('.view').forEach((v,j)=>v.classList.toggle('ver',i==j));abas.forEach((b,j)=>b.classList.toggle('sel',i==j));scrollTo(0,0)}
+abas.forEach((b,i)=>b.onclick=()=>go(i));
+const marcar=(m,x)=>{m.paid[x.n]={v:x.v,d:new Date().toLocaleDateString('pt-BR')};save();draw()};
+$('plus').onclick=()=>{const m=metas[cur],x=ready&&plan(m).find(x=>!x.p);if(x)marcar(m,x)};
+const soma=m=>Object.values(m.paid).reduce((s,p)=>s+p.v,0),cores=['#1e90ff','#9b3fd6','#f5a623','#2fbf7a','#e5484d','#8d99ae'];
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+function draw(){
+ const m=metas[cur],l=plan(m),paid=l.filter(x=>x.p),acc=soma(m),all=time(l.length,m.days),rest=time(l.length-paid.length,m.days);
+ $('tabs').replaceChildren(...metas.map((x,i)=>{const b=el('button',x.nome,i==cur?'on':'');b.onclick=()=>{cur=i;delArm=false;draw();form()};return b}));
+ $('add').disabled=$('edit').disabled=$('plus').disabled=!ready;$('del').disabled=!ready||metas.length<2;$('del').textContent=delArm?'Toque de novo para excluir':'Excluir';
+ const pc=Math.min(100,acc/m.goal*100);$('ring').style.background=`conic-gradient(var(--ac) ${pc}%,var(--ln) 0)`;
+ $('money').replaceChildren(el('small','Acumulado ('+Math.floor(pc)+'%)'),el('b',brl(acc)),el('small','Faltam '+brl(Math.max(0,m.goal-acc))));
+ $('res').replaceChildren();cell($('res'),'Depósitos',paid.length+' de '+l.length);cell($('res'),'Prazo total',all.dias+' dias');
+ cell($('res'),'Semanas / meses',all.sem+' / '+all.mes);cell($('res'),'Ainda faltam',rest.dias+' dias');
+ if(paid.length){let s=0;const max=acc||1,pts=[[0,110]].concat(paid.map((x,i)=>{s+=x.p.v;return[(i+1)/paid.length*300,110-s/max*100]})).map(p=>p.join(',')).join(' ');
+  $('chart').innerHTML=`<svg viewBox="0 0 300 115" preserveAspectRatio="none" role="img" aria-label="Valor acumulado a cada depósito"><polygon points="${pts} 300,115 0,115" fill="var(--ac)" opacity=".25"/><polyline points="${pts}" fill="none" stroke="var(--ac)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>`;
+  const topo=el('div',null,'eixo');topo.append(el('small','Total: '+brl(acc)),el('small','Último: '+brl(paid.reduce((u,x)=>Math.max(u,x.n),0)&&paid[paid.length-1].p.v)));
+  const pe=el('div',null,'eixo');pe.append(el('small',paid[0].p.d),el('small',paid.length+' depósitos'),el('small',paid[paid.length-1].p.d));
+  let t=0;const linhas=paid.map((x,i)=>{t+=x.p.v;const d=el('div',null,'eixo');d.append(el('small',x.n+'º em '+x.p.d),el('small','+ '+brl(x.p.v)),el('small','= '+brl(t)));return d}).slice(-5);
+  $('chart').prepend(topo);$('chart').append(pe,...linhas)}
+ else $('chart').replaceChildren(el('small','Toque em + para registrar o primeiro depósito.'));
+ const tot=metas.reduce((s,x)=>s+soma(x),0);let ini=0;
+ $('pie').style.background=tot?`conic-gradient(${metas.map((x,i)=>{const a=ini;ini+=soma(x)/tot*100;return cores[i%6]+' '+a+'% '+ini+'%'}).join()})`:'var(--ln)';
+ $('leg').replaceChildren(...metas.map((x,i)=>{const d=el('div'),c=el('i');c.style.background=cores[i%6];d.append(c,el('span',x.nome),el('b',brl(soma(x))+' ('+Math.floor(Math.min(100,soma(x)/x.goal*100))+'%)'));return d}),el('small','Total guardado: '+brl(tot)));
+ $('filtro').replaceChildren(...['Todos','Pendentes','Pagos'].map((t,i)=>{const b=el('button',t,filtro==i?'on':'');b.onclick=()=>{filtro=i;draw()};return b}));
+ $('list').replaceChildren(...l.filter(x=>!filtro||(filtro==2)==!!x.p).map(x=>{const b=el('button',(x.p?'✓ ':'')+x.n+'º  '+brl(x.v),x.p?'on':'');b.disabled=!ready;
+  b.append(el('small',x.p?x.p.d:'Marcar'));b.onclick=()=>{if(x.p){delete m.paid[x.n];save();draw()}else marcar(m,x)};return b}))}
+function form(){const m=metas[cur];$('cfg').replaceChildren(...fields.map(([k,t])=>{const w=document.createElement('label');w.textContent=t;
+ const e=document.createElement(k=='days'?'select':'input');
+ if(k=='days')[[1,'Diária'],[7,'Semanal'],[15,'Quinzenal'],[30,'Mensal']].forEach(o=>e.add(new Option(o[1],o[0])));else if(k=='nome'){e.maxLength=40}else{e.type='number';e.min=k=='goal'||k=='ini'?1:0}
+ e.value=m[k];e.disabled=!ready;e.onchange=()=>{if(k=='nome'){m.nome=e.value.trim()||m.nome;e.value=m.nome;save();draw();return}const v=Number(e.value);if(v>=(k=='goal'||k=='ini'?1:0)&&v<=1e7){m[k]=v;save();draw()}else e.value=m[k]};w.append(e);return w}))}
+function put(key,obj){const data=obj&&JSON.stringify(obj);
+ queue=queue.then(async()=>{try{if(db){const d=db.doc(path+key);data?await d.set(JSON.parse(data)):await d.delete()}
+  else data?localStorage.setItem(key,data):localStorage.removeItem(key);$('st').textContent=db?'Salvo':'Salvo neste aparelho'}
+ catch(e){$('st').textContent='Não foi possível salvar. Tente de novo.'}})}
+const save=()=>put('meta'+metas[cur].id,metas[cur]);
+const saveIdx=()=>put('indice',{ids:metas.map(x=>x.id)});
+$('add').onclick=()=>{metas.push(nova(String(Date.now()),5000,'Nova planilha'));cur=metas.length-1;arm=0;delArm=false;save();saveIdx();draw();form();$('edit').onclick()};
+$('edit').onclick=()=>{go(2);const e=$('cfg').querySelector('input');e.focus();e.select()};
+$('del').onclick=()=>{if(!delArm){delArm=true;draw();return}
+ const [m]=metas.splice(cur,1);cur=0;arm=0;delArm=false;saveIdx();put('meta'+m.id,null);draw();form()};
+async function load(){draw();form();
+ try{const c=window.claude,d=c&&await c.use('db'),u=c&&await c.use('user');
+  if(d&&u)path='data/users/'+await u.id()+'/';
+  const get=async k=>{if(d&&u){const s=await d.doc(path+k).get();return s.exists?JSON.parse(JSON.stringify(s.data())):null}
+   return JSON.parse(localStorage.getItem(k))};
+  const idx=await get('indice'),list=[];
+  for(const id of idx?idx.ids:['0','1','2','3']){const def=base()[id]||nova(id,5000,'Nova planilha');list.push({...def,paid:{},...await get('meta'+id),id})}
+  if(list.length)metas=list;if(d&&u)db=d;
+  ready=true;$('st').textContent=db?'Seus registros ficam salvos na sua conta.':'Registros salvos só neste aparelho.'}
+ catch(e){$('st').textContent='Não foi possível carregar os registros. Recarregue a página.'}
+ draw();form()}
+load();
+let pedido=null;
+const aviso=t=>{$('how').hidden=false;$('how').textContent=t};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedido=e});
+addEventListener('appinstalled',()=>{$('inst').hidden=true;$('how').hidden=true});
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('inst').hidden=true;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('inst').onclick=async()=>{if(pedido){const p=pedido;pedido=null;p.prompt();await p.userChoice;return}
+ aviso(/iPhone|iPad/.test(navigator.userAgent)?'No Safari: toque em Compartilhar e depois em “Adicionar à Tela de Início”.':'A instalação automática não está disponível agora. Abra no Chrome ou Edge, ou use o menu do navegador. O app também pode já estar instalado.')};
+</script></body></html>
