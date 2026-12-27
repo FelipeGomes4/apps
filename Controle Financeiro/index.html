@@ -1020,6 +1020,12 @@
 :root[data-theme=dark] :is(.bottom-nav,.modal-content){background:#2b2e34}
 .stats-grid .stat-card:first-child{background:linear-gradient(135deg,#1e9bff,#0a62d0);border:0}
 .stats-grid .stat-card:first-child *{color:#fff!important}
+
+.area{border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:0 0 14px;min-width:0}
+.area legend,.area summary{font-weight:700;color:var(--accent);padding:0 6px;cursor:pointer}
+.area small{color:var(--text-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chip{border:1px solid var(--border-dark);background:var(--bg-secondary);color:var(--text-primary);border-radius:99px;padding:8px 14px;cursor:pointer;font:inherit;font-size:.85rem}
 </style>
 <script>
 (function(){
@@ -1042,6 +1048,26 @@ beforeUpdate(c){Chart.defaults.color=css('--text-secondary');
 afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.chartArea,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2,g=c.ctx;if(a.bottom-a.top<130)return;
  g.save();g.textAlign='center';g.fillStyle=css('--text-secondary');g.font='13px DM Sans';g.fillText('Total',x,y-10);g.fillStyle=css('--text-primary');g.font='700 16px DM Sans';g.fillText(brl(soma(c)),x,y+14);g.restore()}});
 })();
+</script>
+<script>
+/* ══ Juros, aportes, máscaras de valor ══ */
+function hojeISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function datasAportes(i,ate){
+  if(!i.date)return[''];
+  if(i.date>ate)return[];
+  const r=[i.date];if(!(i.monthly>0))return r;
+  const [y,m,d]=i.date.split('-').map(Number);
+  for(let k=1;k<=600;k++){const u=new Date(y,m-1+k+1,0),x=u.getFullYear()+'-'+String(u.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(d,u.getDate())).padStart(2,'0');if(x>ate)break;r.push(x)}
+  return r;
+}
+function posicao(i,ate){
+  const datas=datasAportes(i,ate);if(!datas.length)return{invested:0,current:0};
+  const ini=Number(i.initial??i.invested)||0,ap=Number(i.monthly)||0,n=datas.length-1,inv=ini+ap*n;
+  let cur;
+  if(i.rate>0){const t=1+i.rate/100;cur=ini*Math.pow(t,n);for(let k=1;k<=n;k++)cur+=ap*Math.pow(t,n-k)}
+  else{const base=Number(i.currentBase??i.current)||0;cur=base+ap*datas.slice(1).filter(x=>x>(i.currentAt||i.date)).length}
+  return{invested:Math.round(inv*100)/100,current:Math.round(cur*100)/100};
+}
 </script>
 </head>
 <body>
@@ -1784,7 +1810,12 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 <button class="close-btn" onclick="closeModal('investmentModal')">×</button>
             </div>
             <form onsubmit="saveInvestment(event)">
-                <div class="form-group">
+                <fieldset class="area"><legend>Área</legend><div class="chips"><button type="button" class="chip" onclick="escolherArea('Renda Fixa')">Renda Fixa</button><button type="button" class="chip" onclick="escolherArea('Ações')">Ações</button><button type="button" class="chip" onclick="escolherArea('Fundos Imobiliários')">Fundos Imobiliários</button><button type="button" class="chip" onclick="escolherArea('Reserva de Emergência')">Reserva de Emergência</button><button type="button" class="chip" onclick="escolherArea('Cripto')">Cripto</button></div><div class="form-group">
+                    <label class="form-label">Tipo</label>
+                    <select class="form-select" id="investment-type" required onchange="autoFillInvestmentDescription()">
+                    </select>
+                </div>
+                </fieldset><fieldset class="area"><legend>Onde</legend><div class="form-group">
                     <label class="form-label">Banco/Corretora</label>
                     <select class="form-select" id="investment-bank" required>
                     </select>
@@ -1798,24 +1829,22 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     <select class="form-select" id="investment-name-select" style="display: none;" onchange="_onDescSelectChange('investment')"></select>
                     <input type="text" class="form-input" id="investment-name" required>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Tipo</label>
-                    <select class="form-select" id="investment-type" required onchange="autoFillInvestmentDescription()">
-                    </select>
-                </div>
-                <div class="form-group">
+                </fieldset><fieldset class="area"><legend>Valores</legend><div class="form-group">
                     <label class="form-label">Valor Investido (R$)</label>
                     <input type="number" step="0.01" class="form-input" id="investment-invested" required>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Valor Atual (R$)</label>
-                    <input type="number" step="0.01" class="form-input" id="investment-current" required>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Data de Compra</label>
                     <input type="date" class="form-input" id="investment-date" required>
                 </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Salvar</button>
+                <div class="form-group">
+                    <label class="form-label">Valor Atual (R$), opcional</label>
+                    <input type="number" step="0.01" class="form-input" id="investment-current">
+                </div>
+                </fieldset><details class="area" id="investment-extra"><summary>Juros e aporte mensal (opcional)</summary>
+<div class="form-group"><label class="form-label">Juros ao mês (%)</label><input type="number" step="0.01" min="0" inputmode="decimal" class="form-input" id="investment-rate"><small>Se preencher, o valor atual é estimado automaticamente.</small></div>
+<div class="form-group"><label class="form-label">Aporte mensal (R$)</label><input type="number" step="0.01" class="form-input" id="investment-monthly"><small>Lançado todo mês, a partir do mês seguinte à compra.</small></div></details>
+<button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Salvar</button>
             </form>
         </div>
     </div>
@@ -3946,6 +3975,15 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 current: parseFloat(document.getElementById('investment-current').value),
                 date: document.getElementById('investment-date').value
             };
+            investment.initial = investment.invested;
+            investment.rate = parseFloat(document.getElementById('investment-rate').value) || 0;
+            investment.monthly = parseFloat(document.getElementById('investment-monthly').value) || 0;
+            investment.currentBase = Number.isFinite(investment.current) ? investment.current : investment.invested;
+            investment.currentAt = hojeISO();
+            const antigo = investments.find(i => i.id === investment.id);
+            if (antigo && antigo.currentBase === investment.currentBase) investment.currentAt = antigo.currentAt;
+            if (investment.date <= hojeISO()) Object.assign(investment, posicao(investment, hojeISO()));
+            else { investment.invested = investment.initial; investment.current = investment.currentBase; }
 
             if (investmentId) {
                 // Edit existing
@@ -4511,7 +4549,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             
             // Calcular totais: usa mês do filtro se selecionado, caso contrário mês atual
             const summaryMonth = filterMonth || (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
-            const summaryTransactions = transactions.filter(t => t.date.startsWith(summaryMonth));
+            const summaryTransactions = comInvestimentos().filter(t => t.date.startsWith(summaryMonth));
             
             // Receita: total de todas as receitas do mês (pagas + pendentes)
             const monthIncome = summaryTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.value, 0);
@@ -4527,7 +4565,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const monthBalance = monthIncomePaid - monthExpensePaid;
             
             // Calcular total de TODAS as despesas (pagas e pendentes) de todos os meses
-            const allExpensesTotal = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.value, 0);
+            const allExpensesTotal = comInvestimentos().filter(t => t.type === 'expense').reduce((sum, t) => sum + t.value, 0);
             
             const monthIncomeEl = document.getElementById('monthly-income-total');
             const monthExpenseEl = document.getElementById('monthly-expense-total');
@@ -4558,7 +4596,9 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 // Ignora parcelas de dívidas já quitadas — elas somem da aba Dívidas
                 return debt && debt.paid < debt.installments;
             });
-            const listTransactions = filtered.filter(t => !t.isDebtPayment);
+            const invRows = investimentosComoDespesas().filter(t => (!filterMonth || t.date.startsWith(filterMonth))
+                && filterType !== 'income' && (filterCategory === 'all' || filterCategory === t.category));
+            const listTransactions = filtered.filter(t => !t.isDebtPayment).concat(invRows);
 
             if (listTransactions.length === 0) {
                 container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 2rem;">Nenhum lançamento encontrado</p>';
@@ -4602,7 +4642,14 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     </div>
                 `;
 
-                container.innerHTML = sorted.map(renderNormalCard).join('');
+                const botoesInv = t => `<div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <button class="btn btn-outline btn-sm" onclick="editInvestment(${t.invId})">✏️ Editar</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteInvestment(${t.invId})">🗑️ Excluir</button></div></div>`;
+                container.innerHTML = sorted.map(t => {
+                    const card = renderNormalCard(t);
+                    if (!t.invId) return card;
+                    return card.slice(0, card.lastIndexOf('<div style="margin-top: 1rem; display: flex')) + botoesInv(t);
+                }).join('');
             }
 
             // Aviso discreto quando existem parcelas de dívida no período filtrado,
@@ -4652,6 +4699,11 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
         function updateMonthlyCharts(transactions) {
             if (typeof Chart === 'undefined') return; // Chart.js não carregou (CDN bloqueado/offline) — evita quebrar o resto do app
             // Gráfico de Despesas por Categoria
+            const mes = document.getElementById('monthly-filter-month')?.value || '';
+            const tipo = document.getElementById('monthly-filter-type')?.value || 'all';
+            const cat = document.getElementById('monthly-filter-category')?.value || 'all';
+            if (tipo !== 'income' && (cat === 'all' || cat === 'Investimentos'))
+                transactions = transactions.concat(investimentosComoDespesas().filter(t => !mes || t.date.startsWith(mes)));
             const expensesByCategory = {};
             transactions.filter(t => t.type === 'expense').forEach(t => {
                 expensesByCategory[t.category] = (expensesByCategory[t.category] || 0) + t.value;
@@ -4826,27 +4878,34 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
         }
 
         // Dashboard
+        // Cada investimento conta como despesa paga na data do aporte (sem duplicar lançamentos salvos)
+        function investimentosComoDespesas() {
+            return investments.flatMap(i => datasAportes(i, hojeISO()).map((date, n) => ({ type: 'expense', status: 'paid', category: 'Investimentos', date, invId: i.id, bank: i.bank, description: (i.name || 'Investimento') + (n ? ' (aporte mensal)' : ''),
+                value: Number(n ? i.monthly : (i.initial ?? i.invested)) || 0 })));
+        }
+        function comInvestimentos() { return transactions.concat(investimentosComoDespesas()); }
+
         function updateDashboard() {
             // Pegar mês selecionado ou usar mês atual
             const dashboardMonth = document.getElementById('dashboard-filter-month')?.value || (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
             
             // Receita do mês: todas as receitas (pagas e pendentes) do mês selecionado
-            const monthIncome = transactions
+            const monthIncome = comInvestimentos()
                 .filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth))
                 .reduce((sum, t) => sum + t.value, 0);
             
             // Receita do mês já recebida (status 'paid')
-            const monthIncomePaid = transactions
+            const monthIncomePaid = comInvestimentos()
                 .filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
 
             // Despesas do mês: todas as despesas (pagas e pendentes) do mês selecionado
-            const monthExpenses = transactions
+            const monthExpenses = comInvestimentos()
                 .filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth))
                 .reduce((sum, t) => sum + t.value, 0);
 
             // Despesas do mês já pagas (status 'paid')
-            const monthExpensesPaid = transactions
+            const monthExpensesPaid = comInvestimentos()
                 .filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
             
@@ -4854,8 +4913,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const monthBalance = monthIncomePaid - monthExpensesPaid;
             
             // Contadores
-            const incomeCount = transactions.filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth)).length;
-            const expenseCount = transactions.filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth)).length;
+            const incomeCount = comInvestimentos().filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth)).length;
+            const expenseCount = comInvestimentos().filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth)).length;
             const investmentCount = investments.length;
             
             // Atualizar cards de fluxo do mês
@@ -4875,7 +4934,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
 
             // Dívidas Pendentes: parcelas de dívida com vencimento no mês
             // selecionado que ainda não foram pagas
-            const pendingDebtInstallments = transactions.filter(t =>
+            const pendingDebtInstallments = comInvestimentos().filter(t =>
                 t.isDebtPayment && t.status === 'pending' && t.date.startsWith(dashboardMonth)
             );
             const pendingDebtsValueEl = document.getElementById('pending-debts-value');
@@ -4894,8 +4953,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
         }
 
         function updateBalance() {
-            const totalIncome = transactions.filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
-            const totalExpense = transactions.filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalIncome = comInvestimentos().filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalExpense = comInvestimentos().filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
             const totalInvestments = investments.reduce((sum, inv) => sum + inv.current, 0);
             const totalDebts = debts.reduce((sum, d) => {
                 const installmentValue = d.installmentValue || (d.total / d.installments);
@@ -4927,11 +4986,11 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const expenseData = [];
 
             last6Months.forEach(month => {
-                const income = transactions
+                const income = comInvestimentos()
                     .filter(t => t.type === 'income' && t.date.startsWith(month) && t.status === 'paid')
                     .reduce((sum, t) => sum + t.value, 0);
                 
-                const expense = transactions
+                const expense = comInvestimentos()
                     .filter(t => t.type === 'expense' && t.date.startsWith(month) && t.status === 'paid')
                     .reduce((sum, t) => sum + t.value, 0);
                 
@@ -4992,7 +5051,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const currentMonth = (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
             const categoryData = {};
 
-            transactions
+            comInvestimentos()
                 .filter(t => t.type === 'expense' && t.date.startsWith(currentMonth) && t.status === 'paid')
                 .forEach(t => {
                     categoryData[t.category] = (categoryData[t.category] || 0) + t.value;
@@ -5030,8 +5089,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const ctx = document.getElementById('assetChart');
             if (!ctx) return;
 
-            const totalIncome = transactions.filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
-            const totalExpense = transactions.filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalIncome = comInvestimentos().filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalExpense = comInvestimentos().filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
             const totalInvestments = investments.reduce((sum, inv) => sum + inv.current, 0);
             const accountBalance = totalIncome - totalExpense;
 
@@ -5111,18 +5170,16 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const last12Months = getLast12Months();
             const balanceData = [];
 
-            let cumulative = 0;
+            const carteiraData = [];
+            // patrimônio no fim de cada mês: saldo em conta + investimentos (todo o histórico)
             last12Months.forEach(month => {
-                const income = transactions
-                    .filter(t => t.type === 'income' && t.date.startsWith(month) && t.status === 'paid')
-                    .reduce((sum, t) => sum + t.value, 0);
-                
-                const expense = transactions
-                    .filter(t => t.type === 'expense' && t.date.startsWith(month) && t.status === 'paid')
-                    .reduce((sum, t) => sum + t.value, 0);
-                
-                cumulative += (income - expense);
-                balanceData.push(cumulative);
+                const ate = d => String(d || '').slice(0, 7) <= month;
+                const conta = comInvestimentos()
+                    .filter(t => t.status === 'paid' && ate(t.date))
+                    .reduce((sum, t) => sum + (t.type === 'income' ? t.value : t.type === 'expense' ? -t.value : 0), 0);
+                const carteira = investments.filter(i => ate(i.date)).reduce((sum, i) => sum + posicao(i, month + '-31').current, 0);
+                balanceData.push(conta + carteira);
+                carteiraData.push(carteira);
             });
 
             if (charts.balanceEvolution) charts.balanceEvolution.destroy();
@@ -5131,7 +5188,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 type: 'line',
                 data: {
                     labels: last12Months.map(m => formatMonthLabel(m)),
-                    datasets: [{
+                    datasets: [{ label: 'Investido (carteira)', data: carteiraData, borderColor: '#3ddc84', backgroundColor: '#3ddc84', tension: 0.4 }, {
                         label: 'Patrimônio',
                         data: balanceData,
                         borderColor: '#8b5cf6',
@@ -5169,11 +5226,11 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
 
             const currentMonth = (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
             
-            const income = transactions
+            const income = comInvestimentos()
                 .filter(t => t.type === 'income' && t.date.startsWith(currentMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
             
-            const expense = transactions
+            const expense = comInvestimentos()
                 .filter(t => t.type === 'expense' && t.date.startsWith(currentMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
 
@@ -5597,5 +5654,26 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
 
     </script>
 <button id="theme-btn" onclick="toggleTheme()" title="Alternar tema claro/escuro" aria-label="Alternar tema">◐</button>
+<script>
+// Escolher "Investimento" em Nova Transação abre o formulário completo de investimento
+(function(){const f=window.updateTransactionForm;window.updateTransactionForm=function(){
+ const t=document.getElementById('transaction-type');if(t.value!=='investment')return f.apply(this,arguments);
+ closeModal('transactionModal');t.form.reset();f();
+ const d=document.getElementById('investment-date');if(!d.value)d.value=hojeISO();openInvestmentModal();}})();
+function atualizarInvestimentos(){investments.forEach(i=>{if(i.rate>0||i.monthly>0)Object.assign(i,posicao(i,hojeISO()))})}
+['saveInvestment','deleteInvestment'].forEach(n=>{const f=window[n];window[n]=function(){const r=f.apply(this,arguments);renderMonthlyTransactions();return r}});
+['updateDashboard','renderInvestments','renderPortfolio','renderMonthlyTransactions'].forEach(n=>{const f=window[n];if(f)window[n]=function(){atualizarInvestimentos();return f.apply(this,arguments)}});
+(function(){const f=window.editInvestment;window.editInvestment=function(id){f(id);const i=investments.find(x=>x.id===id);if(!i)return;
+ const p=(c,v)=>document.getElementById('investment-'+c).value=v;p('invested',i.initial??i.invested);p('rate',i.rate||'');p('monthly',i.monthly||'');p('current',i.currentBase??i.current);
+ document.getElementById('investment-extra').open=!!(i.rate||i.monthly)}})();
+function escolherArea(n){const s=document.getElementById('investment-type');if(![...s.options].some(o=>o.value===n))s.add(new Option(n,n));s.value=n;autoFillInvestmentDescription();}
+(function(){const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'),fmt=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+['transaction-installment-value','transaction-total','transaction-value','transaction-current-value','investment-invested','investment-current','investment-monthly','debt-installment-value','debt-total','monthly-value','ceiling-dividend'].forEach(id=>{
+ const el=document.getElementById(id);if(!el)return;const atual=d.get.call(el);el.type='text';el.inputMode='numeric';el.placeholder='R$ 0,00';
+ const num=()=>{const x=d.get.call(el).replace(/\D/g,'');return x?(Number(x)/100).toFixed(2):''};
+ Object.defineProperty(el,'value',{configurable:true,get:num,set(v){d.set.call(el,v===''||v==null||isNaN(v)?'':fmt(Number(v)))}});
+ el.addEventListener('input',()=>{const n=num();d.set.call(el,n===''?'':fmt(Number(n)))});if(atual)el.value=atual;});
+})();
+</script>
 </body>
 </html>
