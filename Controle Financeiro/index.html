@@ -1020,12 +1020,6 @@
 :root[data-theme=dark] :is(.bottom-nav,.modal-content){background:#2b2e34}
 .stats-grid .stat-card:first-child{background:linear-gradient(135deg,#1e9bff,#0a62d0);border:0}
 .stats-grid .stat-card:first-child *{color:#fff!important}
-
-.area{border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin:0 0 14px;min-width:0}
-.area legend,.area summary{font-weight:700;color:var(--accent);padding:0 6px;cursor:pointer}
-.area small{color:var(--text-muted)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
-.chip{border:1px solid var(--border-dark);background:var(--bg-secondary);color:var(--text-primary);border-radius:99px;padding:8px 14px;cursor:pointer;font:inherit;font-size:.85rem}
 </style>
 <script>
 (function(){
@@ -1048,26 +1042,6 @@ beforeUpdate(c){Chart.defaults.color=css('--text-secondary');
 afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.chartArea,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2,g=c.ctx;if(a.bottom-a.top<130)return;
  g.save();g.textAlign='center';g.fillStyle=css('--text-secondary');g.font='13px DM Sans';g.fillText('Total',x,y-10);g.fillStyle=css('--text-primary');g.font='700 16px DM Sans';g.fillText(brl(soma(c)),x,y+14);g.restore()}});
 })();
-</script>
-<script>
-/* ══ Juros, aportes, máscaras de valor ══ */
-function hojeISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function datasAportes(i,ate){
-  if(!i.date)return[''];
-  if(i.date>ate)return[];
-  const r=[i.date];if(!(i.monthly>0))return r;
-  const [y,m,d]=i.date.split('-').map(Number);
-  for(let k=1;k<=600;k++){const u=new Date(y,m-1+k+1,0),x=u.getFullYear()+'-'+String(u.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(d,u.getDate())).padStart(2,'0');if(x>ate)break;r.push(x)}
-  return r;
-}
-function posicao(i,ate){
-  const datas=datasAportes(i,ate);if(!datas.length)return{invested:0,current:0};
-  const ini=Number(i.initial??i.invested)||0,ap=Number(i.monthly)||0,n=datas.length-1,inv=ini+ap*n;
-  let cur;
-  if(i.rate>0){const t=1+i.rate/100;cur=ini*Math.pow(t,n);for(let k=1;k<=n;k++)cur+=ap*Math.pow(t,n-k)}
-  else{const base=Number(i.currentBase??i.current)||0;cur=base+ap*datas.slice(1).filter(x=>x>(i.currentAt||i.date)).length}
-  return{invested:Math.round(inv*100)/100,current:Math.round(cur*100)/100};
-}
 </script>
 </head>
 <body>
@@ -1611,11 +1585,6 @@ function posicao(i,ate){
                     </select>
                 </div>
 
-                <div id="monthly-debt-note" onclick="switchPage('debts')" style="display: none; align-items: center; gap: 0.6rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem 1rem; margin-bottom: 0.875rem; cursor: pointer; font-size: 0.875rem; color: var(--text-secondary);">
-                    <span>🔁</span>
-                    <span>Parcelas de dívidas deste período aparecem na aba Dívidas Bancárias.</span>
-                </div>
-
                 <div id="monthly-transactions-list"></div>
             </div>
         </div>
@@ -1810,12 +1779,7 @@ function posicao(i,ate){
                 <button class="close-btn" onclick="closeModal('investmentModal')">×</button>
             </div>
             <form onsubmit="saveInvestment(event)">
-                <fieldset class="area"><legend>Área</legend><div class="chips"><button type="button" class="chip" onclick="escolherArea('Renda Fixa')">Renda Fixa</button><button type="button" class="chip" onclick="escolherArea('Ações')">Ações</button><button type="button" class="chip" onclick="escolherArea('Fundos Imobiliários')">Fundos Imobiliários</button><button type="button" class="chip" onclick="escolherArea('Reserva de Emergência')">Reserva de Emergência</button><button type="button" class="chip" onclick="escolherArea('Cripto')">Cripto</button></div><div class="form-group">
-                    <label class="form-label">Tipo</label>
-                    <select class="form-select" id="investment-type" required onchange="autoFillInvestmentDescription()">
-                    </select>
-                </div>
-                </fieldset><fieldset class="area"><legend>Onde</legend><div class="form-group">
+                <div class="form-group">
                     <label class="form-label">Banco/Corretora</label>
                     <select class="form-select" id="investment-bank" required>
                     </select>
@@ -1829,22 +1793,24 @@ function posicao(i,ate){
                     <select class="form-select" id="investment-name-select" style="display: none;" onchange="_onDescSelectChange('investment')"></select>
                     <input type="text" class="form-input" id="investment-name" required>
                 </div>
-                </fieldset><fieldset class="area"><legend>Valores</legend><div class="form-group">
+                <div class="form-group">
+                    <label class="form-label">Tipo</label>
+                    <select class="form-select" id="investment-type" required onchange="autoFillInvestmentDescription()">
+                    </select>
+                </div>
+                <div class="form-group">
                     <label class="form-label">Valor Investido (R$)</label>
                     <input type="number" step="0.01" class="form-input" id="investment-invested" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Valor Atual (R$)</label>
+                    <input type="number" step="0.01" class="form-input" id="investment-current" required>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Data de Compra</label>
                     <input type="date" class="form-input" id="investment-date" required>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Valor Atual (R$), opcional</label>
-                    <input type="number" step="0.01" class="form-input" id="investment-current">
-                </div>
-                </fieldset><details class="area" id="investment-extra"><summary>Juros e aporte mensal (opcional)</summary>
-<div class="form-group"><label class="form-label">Juros ao mês (%)</label><input type="number" step="0.01" min="0" inputmode="decimal" class="form-input" id="investment-rate"><small>Se preencher, o valor atual é estimado automaticamente.</small></div>
-<div class="form-group"><label class="form-label">Aporte mensal (R$)</label><input type="number" step="0.01" class="form-input" id="investment-monthly"><small>Lançado todo mês, a partir do mês seguinte à compra.</small></div></details>
-<button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Salvar</button>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Salvar</button>
             </form>
         </div>
     </div>
@@ -2818,6 +2784,9 @@ function posicao(i,ate){
                 const allCategories = new Set();
                 topLevelSubcatNames(categories.receitas.subcategories).forEach(s => allCategories.add(s));
                 topLevelSubcatNames(categories.despesas.subcategories).forEach(s => allCategories.add(s));
+                topLevelSubcatNames(categories.dividas.subcategories).forEach(s => allCategories.add(s));
+                topLevelSubcatNames(categories.investimentos.subcategories).forEach(s => allCategories.add(s));
+                transactions.forEach(t => t.category && allCategories.add(t.category));
                 
                 monthlyFilter.innerHTML = '<option value="all">Todas categorias</option>';
                 Array.from(allCategories).sort().forEach(cat => {
@@ -3914,10 +3883,11 @@ function posicao(i,ate){
                     // Se for parcela de dívida, atualiza também o contador de parcelas pagas
                     if (transaction.isDebtPayment && transaction.debtId) {
                         const debt = debts.find(d => d.id === transaction.debtId);
-                        if (debt && debt.paid < debt.installments) {
-                            debt.paid++;
+                        if (debt) {
+                            debt.paid = _countPaidInstallments(debt.id);
                             AppStorage.setItem('debts', JSON.stringify(debts));
                             renderDebts();
+                            renderDebtsInTransactions();
                         }
                     }
                     AppStorage.setItem('transactions', JSON.stringify(transactions));
@@ -3935,10 +3905,11 @@ function posicao(i,ate){
                     // Se for parcela de dívida, atualiza também o contador de parcelas pagas
                     if (transaction.isDebtPayment && transaction.debtId) {
                         const debt = debts.find(d => d.id === transaction.debtId);
-                        if (debt && debt.paid > 0) {
-                            debt.paid--;
+                        if (debt) {
+                            debt.paid = _countPaidInstallments(debt.id);
                             AppStorage.setItem('debts', JSON.stringify(debts));
                             renderDebts();
+                            renderDebtsInTransactions();
                         }
                     }
                     AppStorage.setItem('transactions', JSON.stringify(transactions));
@@ -3975,15 +3946,6 @@ function posicao(i,ate){
                 current: parseFloat(document.getElementById('investment-current').value),
                 date: document.getElementById('investment-date').value
             };
-            investment.initial = investment.invested;
-            investment.rate = parseFloat(document.getElementById('investment-rate').value) || 0;
-            investment.monthly = parseFloat(document.getElementById('investment-monthly').value) || 0;
-            investment.currentBase = Number.isFinite(investment.current) ? investment.current : investment.invested;
-            investment.currentAt = hojeISO();
-            const antigo = investments.find(i => i.id === investment.id);
-            if (antigo && antigo.currentBase === investment.currentBase) investment.currentAt = antigo.currentAt;
-            if (investment.date <= hojeISO()) Object.assign(investment, posicao(investment, hojeISO()));
-            else { investment.invested = investment.initial; investment.current = investment.currentBase; }
 
             if (investmentId) {
                 // Edit existing
@@ -4309,51 +4271,35 @@ function posicao(i,ate){
 
         function payInstallment(id) {
             const debt = debts.find(d => d.id === id);
-            if (debt && debt.paid < debt.installments) {
-                debt.paid++;
-
-                // Marca como paga a transação da parcela já agendada por data
-                let installmentTx = transactions.find(t =>
-                    t.isDebtPayment && t.debtId === debt.id && t.installmentNumber === debt.paid
-                );
-                if (installmentTx) {
-                    installmentTx.status = 'paid';
-                } else {
-                    // Dados legados sem installmentNumber: recria todas as parcelas
-                    syncDebtInstallmentTransactions(debt);
-                }
-                AppStorage.setItem('transactions', JSON.stringify(transactions));
-                AppStorage.setItem('debts', JSON.stringify(debts));
-                
-                renderDebts();
-                renderDebtsInTransactions();
-                renderMonthlyTransactions();
-                updateDashboard();
-            }
+            if (!debt || debt.paid >= debt.installments) return;
+            syncLinkedTransactions();
+            // Paga a parcela pendente mais antiga
+            const tx = transactions
+                .filter(t => t.isDebtPayment && t.debtId === id && t.status === 'pending')
+                .sort((x, y) => x.installmentNumber - y.installmentNumber)[0];
+            if (tx) tx.status = 'paid';
+            _saveDebtPayment(debt);
         }
 
         function unpayInstallment(id) {
-            if (confirm('Deseja realmente voltar o pagamento desta parcela?')) {
-                const debt = debts.find(d => d.id === id);
-                if (debt && debt.paid > 0) {
-                    // Volta para pendente a transação da última parcela paga
-                    const installmentTx = transactions.find(t =>
-                        t.isDebtPayment && t.debtId === debt.id && t.installmentNumber === debt.paid
-                    );
-                    if (installmentTx) {
-                        installmentTx.status = 'pending';
-                    }
-                    
-                    debt.paid--;
-                    AppStorage.setItem('transactions', JSON.stringify(transactions));
-                    AppStorage.setItem('debts', JSON.stringify(debts));
-                    
-                    renderDebts();
-                    renderDebtsInTransactions();
-                    renderMonthlyTransactions();
-                    updateDashboard();
-                }
-            }
+            if (!confirm('Deseja realmente voltar o pagamento desta parcela?')) return;
+            const debt = debts.find(d => d.id === id);
+            if (!debt || debt.paid <= 0) return;
+            const tx = transactions
+                .filter(t => t.isDebtPayment && t.debtId === id && t.status === 'paid')
+                .sort((x, y) => y.installmentNumber - x.installmentNumber)[0];
+            if (tx) tx.status = 'pending';
+            _saveDebtPayment(debt);
+        }
+
+        function _saveDebtPayment(debt) {
+            debt.paid = _countPaidInstallments(debt.id);
+            AppStorage.setItem('transactions', JSON.stringify(transactions));
+            AppStorage.setItem('debts', JSON.stringify(debts));
+            renderDebts();
+            renderDebtsInTransactions();
+            renderMonthlyTransactions();
+            updateDashboard();
         }
 
         function deleteDebtAndTransactions(id) {
@@ -4549,7 +4495,7 @@ function posicao(i,ate){
             
             // Calcular totais: usa mês do filtro se selecionado, caso contrário mês atual
             const summaryMonth = filterMonth || (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
-            const summaryTransactions = comInvestimentos().filter(t => t.date.startsWith(summaryMonth));
+            const summaryTransactions = transactions.filter(t => t.date.startsWith(summaryMonth));
             
             // Receita: total de todas as receitas do mês (pagas + pendentes)
             const monthIncome = summaryTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.value, 0);
@@ -4565,7 +4511,7 @@ function posicao(i,ate){
             const monthBalance = monthIncomePaid - monthExpensePaid;
             
             // Calcular total de TODAS as despesas (pagas e pendentes) de todos os meses
-            const allExpensesTotal = comInvestimentos().filter(t => t.type === 'expense').reduce((sum, t) => sum + t.value, 0);
+            const allExpensesTotal = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.value, 0);
             
             const monthIncomeEl = document.getElementById('monthly-income-total');
             const monthExpenseEl = document.getElementById('monthly-expense-total');
@@ -4587,18 +4533,7 @@ function posicao(i,ate){
             const allExpensesEl = document.getElementById('monthly-all-expenses-total');
             if (allExpensesEl) allExpensesEl.textContent = formatCurrency(allExpensesTotal);
             
-            // Parcelas de dívida já têm sua própria listagem completa na aba
-            // "Dívidas Bancárias" — aqui mostramos só receitas e despesas avulsas,
-            // pra não duplicar a mesma informação em dois lugares.
-            const debtPaymentsInPeriod = filtered.filter(t => {
-                if (!t.isDebtPayment) return false;
-                const debt = debts.find(d => d.id === t.debtId);
-                // Ignora parcelas de dívidas já quitadas — elas somem da aba Dívidas
-                return debt && debt.paid < debt.installments;
-            });
-            const invRows = investimentosComoDespesas().filter(t => (!filterMonth || t.date.startsWith(filterMonth))
-                && filterType !== 'income' && (filterCategory === 'all' || filterCategory === t.category));
-            const listTransactions = filtered.filter(t => !t.isDebtPayment).concat(invRows);
+            const listTransactions = filtered;
 
             if (listTransactions.length === 0) {
                 container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 2rem;">Nenhum lançamento encontrado</p>';
@@ -4616,7 +4551,7 @@ function posicao(i,ate){
                                 </div>
                             </div>
                             <div class="investment-type" style="${t.type === 'income' ? 'color: var(--success); background: rgba(0,107,234,.1); border-color: rgba(0,107,234,.2);' : 'color: var(--danger); background: rgba(240,90,110,.1); border-color: rgba(240,90,110,.2);'}">
-                                ${t.type === 'income' ? 'Receita' : 'Despesa'}
+                                ${t.type === 'income' ? 'Receita' : t.isDebtPayment ? 'Parcela' : t.isInvestment ? 'Investimento' : 'Despesa'}
                             </div>
                         </div>
                         <div class="investment-stats" style="margin-top: 1rem;">
@@ -4636,37 +4571,19 @@ function posicao(i,ate){
                         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
                             ${t.status === 'pending' ? `<button class="btn btn-success btn-sm" onclick="payTransaction(${t.id})">💳 Pagar</button>` : ''}
                             ${t.status === 'paid' ? `<button class="btn btn-warning btn-sm" onclick="revertTransaction(${t.id})">↩️ Voltar</button>` : ''}
-                            <button class="btn btn-outline btn-sm" onclick="editTransaction(${t.id})">✏️ Editar</button>
-                            <button class="btn btn-danger btn-sm" onclick="deleteTransactionFromHistory(${t.id}, false)">🗑️ Excluir</button>
+                            ${t.isDebtPayment
+                                ? `<button class="btn btn-outline btn-sm" onclick="editDebt(${t.debtId})">✏️ Editar dívida</button>`
+                                : t.isInvestment
+                                ? `<button class="btn btn-outline btn-sm" onclick="editInvestment(${t.investmentId})">✏️ Editar</button>
+                                   <button class="btn btn-danger btn-sm" onclick="deleteInvestment(${t.investmentId})">🗑️ Excluir</button>`
+                                : `<button class="btn btn-outline btn-sm" onclick="editTransaction(${t.id})">✏️ Editar</button>
+                                   <button class="btn btn-danger btn-sm" onclick="deleteTransactionFromHistory(${t.id}, false)">🗑️ Excluir</button>`}
                         </div>
                     </div>
                 `;
 
-                const botoesInv = t => `<div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <button class="btn btn-outline btn-sm" onclick="editInvestment(${t.invId})">✏️ Editar</button>
-                        <button class="btn btn-danger btn-sm" onclick="deleteInvestment(${t.invId})">🗑️ Excluir</button></div></div>`;
-                container.innerHTML = sorted.map(t => {
-                    const card = renderNormalCard(t);
-                    if (!t.invId) return card;
-                    return card.slice(0, card.lastIndexOf('<div style="margin-top: 1rem; display: flex')) + botoesInv(t);
-                }).join('');
+                container.innerHTML = sorted.map(renderNormalCard).join('');
             }
-
-            // Aviso discreto quando existem parcelas de dívida no período filtrado,
-            // apontando para a aba onde elas já aparecem detalhadas
-            const debtNoteEl = document.getElementById('monthly-debt-note');
-            if (debtNoteEl) {
-                if (debtPaymentsInPeriod.length > 0) {
-                    const debtIds = [...new Set(debtPaymentsInPeriod.map(t => t.debtId))];
-                    debtNoteEl.style.display = 'flex';
-                    debtNoteEl.querySelector('span:last-child').textContent =
-                        `${debtIds.length} dívida${debtIds.length > 1 ? 's' : ''} parcelada${debtIds.length > 1 ? 's' : ''} com parcela neste período — veja os detalhes na aba Dívidas Bancárias.`;
-                } else {
-                    debtNoteEl.style.display = 'none';
-                }
-            }
-            
-
 
             updateMonthlyCharts(filtered);
         }
@@ -4699,11 +4616,6 @@ function posicao(i,ate){
         function updateMonthlyCharts(transactions) {
             if (typeof Chart === 'undefined') return; // Chart.js não carregou (CDN bloqueado/offline) — evita quebrar o resto do app
             // Gráfico de Despesas por Categoria
-            const mes = document.getElementById('monthly-filter-month')?.value || '';
-            const tipo = document.getElementById('monthly-filter-type')?.value || 'all';
-            const cat = document.getElementById('monthly-filter-category')?.value || 'all';
-            if (tipo !== 'income' && (cat === 'all' || cat === 'Investimentos'))
-                transactions = transactions.concat(investimentosComoDespesas().filter(t => !mes || t.date.startsWith(mes)));
             const expensesByCategory = {};
             transactions.filter(t => t.type === 'expense').forEach(t => {
                 expensesByCategory[t.category] = (expensesByCategory[t.category] || 0) + t.value;
@@ -4877,35 +4789,86 @@ function posicao(i,ate){
             }
         }
 
-        // Dashboard
-        // Cada investimento conta como despesa paga na data do aporte (sem duplicar lançamentos salvos)
-        function investimentosComoDespesas() {
-            return investments.flatMap(i => datasAportes(i, hojeISO()).map((date, n) => ({ type: 'expense', status: 'paid', category: 'Investimentos', date, invId: i.id, bank: i.bank, description: (i.name || 'Investimento') + (n ? ' (aporte mensal)' : ''),
-                value: Number(n ? i.monthly : (i.initial ?? i.invested)) || 0 })));
+        // ── Vínculo de parcelas e aportes com os lançamentos ─────────────
+        function _todayStr() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
         }
-        function comInvestimentos() { return transactions.concat(investimentosComoDespesas()); }
 
+        function _countPaidInstallments(debtId) {
+            return transactions.filter(t => t.isDebtPayment && t.debtId === debtId && t.status === 'paid').length;
+        }
+
+        // Garante que toda parcela de dívida e todo investimento tenham seu lançamento.
+        // Retorna true se algo mudou.
+        function syncLinkedTransactions() {
+            const before = JSON.stringify(transactions);
+
+            debts.forEach(debt => {
+                const own = transactions.filter(t => t.isDebtPayment && t.debtId === debt.id);
+                if (own.some(t => !t.installmentNumber)) {
+                    // Dados antigos sem número de parcela: recria todas
+                    transactions = transactions.filter(t => !(t.isDebtPayment && t.debtId === debt.id))
+                        .concat(generateDebtInstallmentTransactions(debt));
+                } else {
+                    const have = new Set(own.map(t => t.installmentNumber));
+                    transactions = transactions.concat(
+                        generateDebtInstallmentTransactions(debt).filter(t => !have.has(t.installmentNumber)));
+                }
+            });
+
+            const invById = new Map(investments.map(i => [i.id, i]));
+            // Remove aportes de investimentos excluídos
+            transactions = transactions.filter(t => !t.isInvestment || invById.has(t.investmentId));
+
+            invById.forEach(inv => {
+                const index = transactions.findIndex(t => t.isInvestment && t.investmentId === inv.id);
+                const old = transactions[index];
+                const tx = {
+                    id: inv.id * 1000,
+                    type: 'expense',
+                    bank: inv.bank,
+                    description: `Aporte - ${inv.name || inv.type}`,
+                    category: inv.type,
+                    value: Number(inv.invested) || 0,
+                    date: inv.date || _todayStr(),
+                    status: old && old.date === inv.date ? old.status : (inv.date > _todayStr() ? 'pending' : 'paid'),
+                    isInvestment: true,
+                    investmentId: inv.id
+                };
+                if (index === -1) transactions.push(tx); else transactions[index] = tx;
+            });
+
+            const changed = JSON.stringify(transactions) !== before;
+            if (changed) AppStorage.setItem('transactions', JSON.stringify(transactions));
+            return changed;
+        }
+
+        // Dashboard
         function updateDashboard() {
+            if (syncLinkedTransactions()) {
+                renderMonthlyTransactions();
+            }
             // Pegar mês selecionado ou usar mês atual
             const dashboardMonth = document.getElementById('dashboard-filter-month')?.value || (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
             
             // Receita do mês: todas as receitas (pagas e pendentes) do mês selecionado
-            const monthIncome = comInvestimentos()
+            const monthIncome = transactions
                 .filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth))
                 .reduce((sum, t) => sum + t.value, 0);
             
             // Receita do mês já recebida (status 'paid')
-            const monthIncomePaid = comInvestimentos()
+            const monthIncomePaid = transactions
                 .filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
 
             // Despesas do mês: todas as despesas (pagas e pendentes) do mês selecionado
-            const monthExpenses = comInvestimentos()
+            const monthExpenses = transactions
                 .filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth))
                 .reduce((sum, t) => sum + t.value, 0);
 
             // Despesas do mês já pagas (status 'paid')
-            const monthExpensesPaid = comInvestimentos()
+            const monthExpensesPaid = transactions
                 .filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
             
@@ -4913,8 +4876,8 @@ function posicao(i,ate){
             const monthBalance = monthIncomePaid - monthExpensesPaid;
             
             // Contadores
-            const incomeCount = comInvestimentos().filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth)).length;
-            const expenseCount = comInvestimentos().filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth)).length;
+            const incomeCount = transactions.filter(t => t.type === 'income' && t.date.startsWith(dashboardMonth)).length;
+            const expenseCount = transactions.filter(t => t.type === 'expense' && t.date.startsWith(dashboardMonth)).length;
             const investmentCount = investments.length;
             
             // Atualizar cards de fluxo do mês
@@ -4934,7 +4897,7 @@ function posicao(i,ate){
 
             // Dívidas Pendentes: parcelas de dívida com vencimento no mês
             // selecionado que ainda não foram pagas
-            const pendingDebtInstallments = comInvestimentos().filter(t =>
+            const pendingDebtInstallments = transactions.filter(t =>
                 t.isDebtPayment && t.status === 'pending' && t.date.startsWith(dashboardMonth)
             );
             const pendingDebtsValueEl = document.getElementById('pending-debts-value');
@@ -4953,8 +4916,8 @@ function posicao(i,ate){
         }
 
         function updateBalance() {
-            const totalIncome = comInvestimentos().filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
-            const totalExpense = comInvestimentos().filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalIncome = transactions.filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalExpense = transactions.filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
             const totalInvestments = investments.reduce((sum, inv) => sum + inv.current, 0);
             const totalDebts = debts.reduce((sum, d) => {
                 const installmentValue = d.installmentValue || (d.total / d.installments);
@@ -4986,11 +4949,11 @@ function posicao(i,ate){
             const expenseData = [];
 
             last6Months.forEach(month => {
-                const income = comInvestimentos()
+                const income = transactions
                     .filter(t => t.type === 'income' && t.date.startsWith(month) && t.status === 'paid')
                     .reduce((sum, t) => sum + t.value, 0);
                 
-                const expense = comInvestimentos()
+                const expense = transactions
                     .filter(t => t.type === 'expense' && t.date.startsWith(month) && t.status === 'paid')
                     .reduce((sum, t) => sum + t.value, 0);
                 
@@ -5051,7 +5014,7 @@ function posicao(i,ate){
             const currentMonth = (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
             const categoryData = {};
 
-            comInvestimentos()
+            transactions
                 .filter(t => t.type === 'expense' && t.date.startsWith(currentMonth) && t.status === 'paid')
                 .forEach(t => {
                     categoryData[t.category] = (categoryData[t.category] || 0) + t.value;
@@ -5089,8 +5052,8 @@ function posicao(i,ate){
             const ctx = document.getElementById('assetChart');
             if (!ctx) return;
 
-            const totalIncome = comInvestimentos().filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
-            const totalExpense = comInvestimentos().filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalIncome = transactions.filter(t => t.type === 'income' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
+            const totalExpense = transactions.filter(t => t.type === 'expense' && t.status === 'paid').reduce((sum, t) => sum + t.value, 0);
             const totalInvestments = investments.reduce((sum, inv) => sum + inv.current, 0);
             const accountBalance = totalIncome - totalExpense;
 
@@ -5170,16 +5133,18 @@ function posicao(i,ate){
             const last12Months = getLast12Months();
             const balanceData = [];
 
-            const carteiraData = [];
-            // patrimônio no fim de cada mês: saldo em conta + investimentos (todo o histórico)
+            let cumulative = 0;
             last12Months.forEach(month => {
-                const ate = d => String(d || '').slice(0, 7) <= month;
-                const conta = comInvestimentos()
-                    .filter(t => t.status === 'paid' && ate(t.date))
-                    .reduce((sum, t) => sum + (t.type === 'income' ? t.value : t.type === 'expense' ? -t.value : 0), 0);
-                const carteira = investments.filter(i => ate(i.date)).reduce((sum, i) => sum + posicao(i, month + '-31').current, 0);
-                balanceData.push(conta + carteira);
-                carteiraData.push(carteira);
+                const income = transactions
+                    .filter(t => t.type === 'income' && t.date.startsWith(month) && t.status === 'paid')
+                    .reduce((sum, t) => sum + t.value, 0);
+                
+                const expense = transactions
+                    .filter(t => t.type === 'expense' && t.date.startsWith(month) && t.status === 'paid')
+                    .reduce((sum, t) => sum + t.value, 0);
+                
+                cumulative += (income - expense);
+                balanceData.push(cumulative);
             });
 
             if (charts.balanceEvolution) charts.balanceEvolution.destroy();
@@ -5188,7 +5153,7 @@ function posicao(i,ate){
                 type: 'line',
                 data: {
                     labels: last12Months.map(m => formatMonthLabel(m)),
-                    datasets: [{ label: 'Investido (carteira)', data: carteiraData, borderColor: '#3ddc84', backgroundColor: '#3ddc84', tension: 0.4 }, {
+                    datasets: [{
                         label: 'Patrimônio',
                         data: balanceData,
                         borderColor: '#8b5cf6',
@@ -5226,11 +5191,11 @@ function posicao(i,ate){
 
             const currentMonth = (d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))(new Date());
             
-            const income = comInvestimentos()
+            const income = transactions
                 .filter(t => t.type === 'income' && t.date.startsWith(currentMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
             
-            const expense = comInvestimentos()
+            const expense = transactions
                 .filter(t => t.type === 'expense' && t.date.startsWith(currentMonth) && t.status === 'paid')
                 .reduce((sum, t) => sum + t.value, 0);
 
@@ -5654,26 +5619,5 @@ function posicao(i,ate){
 
     </script>
 <button id="theme-btn" onclick="toggleTheme()" title="Alternar tema claro/escuro" aria-label="Alternar tema">◐</button>
-<script>
-// Escolher "Investimento" em Nova Transação abre o formulário completo de investimento
-(function(){const f=window.updateTransactionForm;window.updateTransactionForm=function(){
- const t=document.getElementById('transaction-type');if(t.value!=='investment')return f.apply(this,arguments);
- closeModal('transactionModal');t.form.reset();f();
- const d=document.getElementById('investment-date');if(!d.value)d.value=hojeISO();openInvestmentModal();}})();
-function atualizarInvestimentos(){investments.forEach(i=>{if(i.rate>0||i.monthly>0)Object.assign(i,posicao(i,hojeISO()))})}
-['saveInvestment','deleteInvestment'].forEach(n=>{const f=window[n];window[n]=function(){const r=f.apply(this,arguments);renderMonthlyTransactions();return r}});
-['updateDashboard','renderInvestments','renderPortfolio','renderMonthlyTransactions'].forEach(n=>{const f=window[n];if(f)window[n]=function(){atualizarInvestimentos();return f.apply(this,arguments)}});
-(function(){const f=window.editInvestment;window.editInvestment=function(id){f(id);const i=investments.find(x=>x.id===id);if(!i)return;
- const p=(c,v)=>document.getElementById('investment-'+c).value=v;p('invested',i.initial??i.invested);p('rate',i.rate||'');p('monthly',i.monthly||'');p('current',i.currentBase??i.current);
- document.getElementById('investment-extra').open=!!(i.rate||i.monthly)}})();
-function escolherArea(n){const s=document.getElementById('investment-type');if(![...s.options].some(o=>o.value===n))s.add(new Option(n,n));s.value=n;autoFillInvestmentDescription();}
-(function(){const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'),fmt=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-['transaction-installment-value','transaction-total','transaction-value','transaction-current-value','investment-invested','investment-current','investment-monthly','debt-installment-value','debt-total','monthly-value','ceiling-dividend'].forEach(id=>{
- const el=document.getElementById(id);if(!el)return;const atual=d.get.call(el);el.type='text';el.inputMode='numeric';el.placeholder='R$ 0,00';
- const num=()=>{const x=d.get.call(el).replace(/\D/g,'');return x?(Number(x)/100).toFixed(2):''};
- Object.defineProperty(el,'value',{configurable:true,get:num,set(v){d.set.call(el,v===''||v==null||isNaN(v)?'':fmt(Number(v)))}});
- el.addEventListener('input',()=>{const n=num();d.set.call(el,n===''?'':fmt(Number(n)))});if(atual)el.value=atual;});
-})();
-</script>
 </body>
 </html>
