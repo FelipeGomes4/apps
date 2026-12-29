@@ -41,6 +41,7 @@ nav{left:auto;right:20px;bottom:20px;background:none;border:0;padding:0}nav .aba
 <div id="ring"><div id="money"></div></div>
 <div class="box g" id="res"></div>
 <h2>Todas as metas</h2><div class="box g" id="geral"></div>
+<h2>Total por mês</h2><div class="box" id="meses"></div>
 <h2>Evolução do valor guardado</h2><div class="box" id="chart"></div>
 <h2>Guardado por planilha</h2><div class="box donut"><div id="pie"></div><div id="leg"></div></div>
 </section>
@@ -81,6 +82,10 @@ function draw(){
  $('tabs').replaceChildren(...metas.map((x,i)=>{const b=el('button',x.nome,i==cur?'on':'');b.onclick=()=>{cur=i;delArm=false;draw();form()};return b}),novoBtn());
  const planos=metas.map(x=>plan(x)),total=metas.reduce((s,x)=>s+x.goal,0),guardado=metas.reduce((s,x)=>s+soma(x),0),
   falta=metas.reduce((s,x)=>s+Math.max(0,x.goal-soma(x)),0),parcelas=planos.reduce((s,p)=>s+p.length,0),pagas=planos.reduce((s,p)=>s+p.filter(x=>x.p).length,0);
+ const porMes={};metas.forEach(x=>Object.values(x.paid).forEach(p=>{const[,mm,aa]=p.d.split('/'),k=aa+'-'+mm;(porMes[k]??={v:0,n:0});porMes[k].v+=p.v;porMes[k].n++}));
+ const meses=Object.keys(porMes).sort().reverse().map(k=>{const[aa,mm]=k.split('-'),d=el('div',null,'eixo');
+  d.append(el('small',['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][mm-1]+' de '+aa),el('small',porMes[k].n+(porMes[k].n>1?' depósitos':' depósito')),el('b',brl(porMes[k].v)));return d});
+ $('meses').replaceChildren(...(meses.length?meses:[el('small','Nenhum depósito registrado ainda.')]));
  $('geral').replaceChildren();
  [['Total das metas',brl(total)],['Total guardado',brl(guardado)+' ('+Math.floor(total?Math.min(100,guardado/total*100):0)+'%)'],['Falta guardar',brl(falta)],
   ['Total de parcelas',parcelas],['Parcelas pagas',pagas],['Parcelas restantes',parcelas-pagas]].forEach(([t,v])=>cell($('geral'),t,v));
