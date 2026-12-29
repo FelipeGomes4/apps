@@ -294,6 +294,8 @@
         .category-main-title { font-family:'Plus Jakarta Sans',sans-serif;font-size:1.05rem;font-weight:700; }
         .subcategory-list { display:block !important; }
         .subcat-children { margin-left:0; }
+        .subcat-toggle { display:inline-block; flex:0 0 28px; width:28px; height:28px; margin-right:6px; padding:0; border:0; background:none; color:var(--text-secondary); font-size:0.75rem; }
+        button.subcat-toggle { cursor:pointer; }
         .subcategory-item { display:flex;justify-content:space-between;align-items:center;padding:.7rem .875rem;background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px; }
         .subcategory-name { font-size:.9rem;font-weight:500; }
         .subcategory-actions { display:flex;gap:.4rem; }
@@ -2373,12 +2375,32 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
         // Categories System with hierarchy
         // categories uses nested format: { name, children:[] }
         // migrateCategories() (defined later) normalises legacy flat strings
-        function _migrateCatsEarly(obj) {
-            Object.keys(obj).forEach(k => {
-                obj[k].subcategories = (obj[k].subcategories || []).map(s =>
-                    typeof s === 'string' ? { name: s, children: [] }
-                    : (!s.children ? { ...s, children: [] } : s));
+        // Cria o subgrupo Celular/Internet em Moradia uma única vez
+        function _addCelularInternet(obj) {
+            const despesas = obj.despesas;
+            if (!despesas || despesas.celularInternetCriado) return;
+            const moradia = despesas.subcategories.find(s => s.name === 'Moradia');
+            if (!moradia) return;
+            despesas.celularInternetCriado = true;
+            let group = moradia.children.find(c => (c.name || c) === 'Celular/Internet');
+            if (group && typeof group !== 'string') return;
+            const moved = moradia.children.filter(c => ['Celular', 'Internet'].includes(c.name || c));
+            moradia.children = moradia.children.filter(c => !moved.includes(c) && c !== group);
+            moradia.children.push({
+                name: 'Celular/Internet',
+                children: moved.length
+                    ? moved.map(c => typeof c === 'string' ? { name: c, children: [] } : c)
+                    : [{ name: 'Celular', children: [] }, { name: 'Internet', children: [] }]
             });
+        }
+
+        function _migrateCatsEarly(obj) {
+            // Converte textos em itens em todos os níveis, para permitir editar e criar subitens
+            const normalize = list => (list || []).map(s => typeof s === 'string'
+                ? { name: s, children: [] }
+                : { ...s, children: normalize(s.children) });
+            Object.keys(obj).forEach(k => { obj[k].subcategories = normalize(obj[k].subcategories); });
+            _addCelularInternet(obj);
             return obj;
         }
         let categories = _migrateCatsEarly(JSON.parse(AppStorage.getItem('categories') || JSON.stringify({
@@ -3176,6 +3198,23 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             }).join('');
         }
 
+        const _openSubcats = new Set();
+
+        function _subcatKey(catKey, path) {
+            let list = categories[catKey].subcategories;
+            const names = path.map(i => { const n = list[i]; list = n.children || []; return n.name || n; });
+            return [catKey, ...names].join('›');
+        }
+
+        function toggleSubcat(button) {
+            const box = button.closest('.subcategory-item').nextElementSibling;
+            const open = box.hidden;
+            box.hidden = !open;
+            button.textContent = open ? '▼' : '▶';
+            button.setAttribute('aria-expanded', open);
+            _openSubcats[open ? 'add' : 'delete'](button.dataset.key);
+        }
+
         function renderSubcatList(catKey, subcats, parentPath) {
             if (!subcats || subcats.length === 0) return '<em style="color:var(--text-muted);font-size:0.85rem;padding:0.5rem 0;display:block;">Nenhuma subcategoria</em>';
             return subcats.map((sub, idx) => {
@@ -3184,13 +3223,19 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 const depth = parentPath.length;
                 const ml    = depth * 18;
                 const esc   = JSON.stringify(path);
-                const childrenHTML = (sub.children && sub.children.length)
-                    ? `<div class="subcat-children">${renderSubcatList(catKey, sub.children, path)}</div>`
+                const hasChildren = !!(sub.children && sub.children.length);
+                const key = hasChildren ? _subcatKey(catKey, path).replace(/"/g, '&quot;') : '';
+                const open = hasChildren && _openSubcats.has(_subcatKey(catKey, path));
+                const childrenHTML = hasChildren
+                    ? `<div class="subcat-children" ${open ? '' : 'hidden'}>${renderSubcatList(catKey, sub.children, path)}</div>`
                     : '';
+                const arrow = hasChildren
+                    ? `<button type="button" class="subcat-toggle" data-key="${key}" aria-expanded="${open}" aria-label="Mostrar itens" onclick="toggleSubcat(this)">${open ? '▼' : '▶'}</button>`
+                    : '<span class="subcat-toggle"></span>';
                 return `
                 <div style="margin-left:${ml}px;margin-bottom:4px;">
                     <div class="subcategory-item">
-                        ${depth ? '<span style="color:var(--text-muted);margin-right:4px;font-size:0.8rem;">└</span>' : ''}
+                        ${arrow}
                         <span class="subcategory-name">${sub.name}</span>
                         <div class="subcategory-actions">
                             <button class="btn btn-outline btn-sm" title="Adicionar sub-subcategoria"
@@ -3258,6 +3303,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 if (!list.some(s => (typeof s === 'string' ? s : s.name) === newName)) {
                     list.push({ name: newName, children: [] });
                 }
+                if (path.length) _openSubcats.add(_subcatKey(catKey, path));
             }
 
             AppStorage.setItem('categories', JSON.stringify(categories));
