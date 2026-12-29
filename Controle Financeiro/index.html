@@ -4533,7 +4533,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const allExpensesEl = document.getElementById('monthly-all-expenses-total');
             if (allExpensesEl) allExpensesEl.textContent = formatCurrency(allExpensesTotal);
             
-            const listTransactions = filtered;
+            // Parcelas de dívida e aportes só entram na lista depois de pagos
+            const listTransactions = filtered.filter(t => !(t.isDebtPayment || t.isInvestment) || t.status === 'paid');
 
             if (listTransactions.length === 0) {
                 container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 2rem;">Nenhum lançamento encontrado</p>';
@@ -4570,7 +4571,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                         </div>
                         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
                             ${t.status === 'pending' ? `<button class="btn btn-success btn-sm" onclick="payTransaction(${t.id})">💳 Pagar</button>` : ''}
-                            ${t.status === 'paid' ? `<button class="btn btn-warning btn-sm" onclick="revertTransaction(${t.id})">↩️ Voltar</button>` : ''}
+                            ${t.status === 'paid' && !t.isInvestment ? `<button class="btn btn-warning btn-sm" onclick="revertTransaction(${t.id})">↩️ Voltar</button>` : ''}
                             ${t.isDebtPayment
                                 ? `<button class="btn btn-outline btn-sm" onclick="editDebt(${t.debtId})">✏️ Editar dívida</button>`
                                 : t.isInvestment
@@ -4823,7 +4824,6 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
 
             invById.forEach(inv => {
                 const index = transactions.findIndex(t => t.isInvestment && t.investmentId === inv.id);
-                const old = transactions[index];
                 const tx = {
                     id: inv.id * 1000,
                     type: 'expense',
@@ -4832,7 +4832,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     category: inv.type,
                     value: Number(inv.invested) || 0,
                     date: inv.date || _todayStr(),
-                    status: old && old.date === inv.date ? old.status : (inv.date > _todayStr() ? 'pending' : 'paid'),
+                    status: inv.date > _todayStr() ? 'pending' : 'paid',
                     isInvestment: true,
                     investmentId: inv.id
                 };
