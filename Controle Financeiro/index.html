@@ -4013,6 +4013,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             }
             renderInvestments();
             updateDashboard();
+            renderMonthlyTransactions();
         }
 
         function editInvestment(id) {
@@ -4525,6 +4526,10 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
         function renderMonthlyTransactions() {
             const container = document.getElementById('monthly-transactions-list');
             if (!container) return;
+
+            // Garante que cada investimento tenha um lançamento de despesa vinculado.
+            // A sincronização atualiza somente lançamentos vinculados e preserva os demais.
+            syncLinkedTransactions();
             
             // Pegar mês selecionado (pode ser vazio para mostrar todos)
             const filterMonth = document.getElementById('monthly-filter-month')?.value || '';
@@ -4579,8 +4584,9 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const allExpensesEl = document.getElementById('monthly-all-expenses-total');
             if (allExpensesEl) allExpensesEl.textContent = formatCurrency(allExpensesTotal);
             
-            // Parcelas de dívida e aportes só entram na lista depois de pagos
-            const listTransactions = filtered.filter(t => !(t.isDebtPayment || t.isInvestment) || t.status === 'paid');
+            // Aportes de investimento aparecem imediatamente, inclusive quando pendentes.
+            // Parcelas de dívida continuam aparecendo na lista somente após o pagamento.
+            const listTransactions = filtered.filter(t => !t.isDebtPayment || t.status === 'paid');
 
             if (listTransactions.length === 0) {
                 container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 2rem;">Nenhum lançamento encontrado</p>';
@@ -4597,7 +4603,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                                     ${t.category} • ${t.bank ? t.bank + ' • ' : ''}${formatDate(t.date)}
                                 </div>
                             </div>
-                            <div class="investment-type" style="${t.type === 'income' ? 'color: var(--success); background: rgba(0,107,234,.1); border-color: rgba(0,107,234,.2);' : 'color: var(--danger); background: rgba(240,90,110,.1); border-color: rgba(240,90,110,.2);'}">
+                            <div class="investment-type" style="${t.type === 'income' ? 'color: var(--success); background: rgba(0,107,234,.1); border-color: rgba(0,107,234,.2);' : t.isInvestment ? 'color: var(--purple); background: rgba(124,111,247,.12); border-color: rgba(124,111,247,.25);' : 'color: var(--danger); background: rgba(240,90,110,.1); border-color: rgba(240,90,110,.2);'}">
                                 ${t.type === 'income' ? 'Receita' : t.isDebtPayment ? 'Parcela' : t.isInvestment ? 'Investimento' : 'Despesa'}
                             </div>
                         </div>
