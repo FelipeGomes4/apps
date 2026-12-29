@@ -1406,7 +1406,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
 
             <div class="stats-grid">
                 <div class="stat-card">
-                    <div class="stat-label">Valor Investido</div>
+                    <div class="stat-label">Capital aplicado (inicial + aportes)</div>
                     <div class="stat-value" id="invested-total">R$ 0,00</div>
                 </div>
                 <div class="stat-card">
@@ -1435,7 +1435,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                             <th>Nome</th>
                             <th>Banco</th>
                             <th>Tipo</th>
-                            <th>Investido</th>
+                            <th>Valor Inicial</th>
                             <th>Atual</th>
                             <th>Lucro/Prejuízo</th>
                             <th>Retorno %</th>
@@ -1445,6 +1445,39 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     <tbody id="investments-table">
                     </tbody>
                 </table>
+            </div>
+
+            <div class="chart-card" style="margin-top:1.25rem;">
+                <div class="action-bar">
+                    <div>
+                        <h3 class="chart-title" style="margin-bottom:.25rem;">➕ Adicionar aporte</h3>
+                        <p class="page-subtitle">Registre novos depósitos em um investimento já cadastrado.</p>
+                    </div>
+                </div>
+                <form id="contribution-form" onsubmit="addInvestmentContribution(event)" class="form-grid" style="margin-top:1rem;">
+                    <div class="form-group">
+                        <label class="form-label">Investimento</label>
+                        <select class="form-select" id="contribution-investment" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Valor do aporte (R$)</label>
+                        <input class="form-input" id="contribution-value" type="number" min="0.01" step="0.01" required placeholder="0,00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Data do aporte</label>
+                        <input class="form-input" id="contribution-date" type="date" required>
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:end;">
+                        <button class="btn btn-primary" type="submit" style="width:100%;">Registrar aporte</button>
+                    </div>
+                </form>
+                <h3 class="chart-title" style="margin-top:1.5rem;">Histórico de aportes</h3>
+                <div class="table-scroll">
+                    <table>
+                        <thead><tr><th>Data</th><th>Investimento</th><th>Banco</th><th>Valor</th><th>Ação</th></tr></thead>
+                        <tbody id="contributions-table"><tr><td colspan="5" style="text-align:center;padding:1rem;color:var(--text-secondary);">Nenhum aporte registrado</td></tr></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -1754,7 +1787,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     <input type="number" step="0.01" class="form-input" id="transaction-value" required>
                 </div>
                 <div class="form-group" id="current-value-field" style="display: none;">
-                    <label class="form-label">Valor Atual (R$)</label>
+                    <label class="form-label">Valor Atual / saldo atual (R$)</label>
                     <input type="number" step="0.01" class="form-input" id="transaction-current-value">
                 </div>
                 <div class="form-group">
@@ -1801,7 +1834,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     </select>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Valor Investido (R$)</label>
+                    <label class="form-label">Valor Inicial (R$)</label>
                     <input type="number" step="0.01" class="form-input" id="investment-invested" required>
                 </div>
                 <div class="form-group">
@@ -2441,6 +2474,12 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 { name: 'Outros',              children: [] },
             ]}
         })));
+
+        // Categoria solicitada: Cofrinho CDB (mantém as categorias já existentes).
+        if (!categories.investimentos.subcategories.some(c => (typeof c === 'string' ? c : c.name) === 'Cofrinho CDB')) {
+            categories.investimentos.subcategories.push({ name: 'Cofrinho CDB', children: [] });
+            AppStorage.setItem('categories', JSON.stringify(categories));
+        }
 
         let charts = {};
 
@@ -3353,7 +3392,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 return;
             }
 
-            const totalInvested = investments.reduce((sum, inv) => sum + inv.invested, 0);
+            const totalInvested = investments.reduce((sum, inv) => sum + investmentTotalApplied(inv), 0);
             const totalCurrent = investments.reduce((sum, inv) => sum + inv.current, 0);
             const totalProfit = totalCurrent - totalInvested;
             const returnPercent = totalInvested > 0 ? ((totalProfit / totalInvested) * 100) : 0;
@@ -3988,8 +4027,10 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 bank: getBankValue('investment-bank'),
                 name: name,
                 type: category,
-                invested: parseFloat(document.getElementById('investment-invested').value),
-                current: parseFloat(document.getElementById('investment-current').value),
+                initialValue: parseFloat(document.getElementById('investment-invested').value) || 0,
+                invested: parseFloat(document.getElementById('investment-invested').value) || 0,
+                contributions: investmentId ? ((investments.find(inv => inv.id === parseInt(investmentId)) || {}).contributions || []) : [],
+                current: parseFloat(document.getElementById('investment-current').value) || 0,
                 date: document.getElementById('investment-date').value
             };
 
@@ -4034,7 +4075,7 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             updateInvestmentCategories();
             document.getElementById('investment-name').value = investment.name;
             document.getElementById('investment-type').value = investment.type;
-            document.getElementById('investment-invested').value = investment.invested;
+            document.getElementById('investment-invested').value = investment.initialValue ?? investment.invested;
             document.getElementById('investment-current').value = investment.current;
             document.getElementById('investment-date').value = investment.date;
             autoFillInvestmentDescription(true);
@@ -4042,60 +4083,89 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             openInvestmentModal();
         }
 
+        function investmentTotalApplied(inv) {
+            const initial = Number(inv.initialValue ?? inv.invested) || 0;
+            const contributions = (inv.contributions || []).reduce((sum, c) => sum + (Number(c.value) || 0), 0);
+            return initial + contributions;
+        }
+
         function renderInvestments() {
             const tbody = document.getElementById('investments-table');
-            
             if (!tbody) return;
-            
             if (investments.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 2rem;">Nenhum investimento cadastrado</td></tr>';
-                
-                document.getElementById('invested-total').textContent = 'R$ 0,00';
-                document.getElementById('current-total').textContent = 'R$ 0,00';
-                document.getElementById('profit-total').textContent = 'R$ 0,00';
-                document.getElementById('return-percent').textContent = '0%';
-                return;
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:2rem;">Nenhum investimento cadastrado</td></tr>';
             }
-
-            const totalInvested = investments.reduce((sum, inv) => sum + inv.invested, 0);
-            const totalCurrent = investments.reduce((sum, inv) => sum + inv.current, 0);
+            const totalInvested = investments.reduce((sum, inv) => sum + investmentTotalApplied(inv), 0);
+            const totalCurrent = investments.reduce((sum, inv) => sum + (Number(inv.current) || 0), 0);
             const totalProfit = totalCurrent - totalInvested;
-            const returnPercent = totalInvested > 0 ? ((totalProfit / totalInvested) * 100) : 0;
-
+            const returnPercent = totalInvested > 0 ? (totalProfit / totalInvested) * 100 : 0;
             document.getElementById('invested-total').textContent = formatCurrency(totalInvested);
             document.getElementById('current-total').textContent = formatCurrency(totalCurrent);
             document.getElementById('profit-total').textContent = formatCurrency(totalProfit);
             document.getElementById('return-percent').textContent = returnPercent.toFixed(2) + '%';
 
-            tbody.innerHTML = investments.map(inv => {
-                const profit = inv.current - inv.invested;
-                const returnPct = inv.invested > 0 ? ((profit / inv.invested) * 100).toFixed(2) : '0.00';
-                
-                return `
-                    <tr>
-                        <td>
-                            ${inv.name}
-                            <br><small style="color: var(--text-secondary);">Desde ${formatDate(inv.date)}</small>
-                        </td>
-                        <td>${inv.bank}</td>
-                        <td><span class="badge" style="background: rgba(255, 107, 53, 0.15); color: var(--accent); border: 1px solid rgba(255, 107, 53, 0.3);">${inv.type}</span></td>
-                        <td>${formatCurrency(inv.invested)}</td>
-                        <td style="color: var(--success)">${formatCurrency(inv.current)}</td>
-                        <td style="color: ${profit >= 0 ? 'var(--success)' : 'var(--danger)'}">
-                            ${formatCurrency(profit)}
-                        </td>
-                        <td style="color: ${returnPct >= 0 ? 'var(--success)' : 'var(--danger)'}">
-                            ${returnPct}%
-                        </td>
-                        <td>
-                            <div style="display: flex; gap: 0.25rem;">
-                                <button class="btn btn-outline btn-sm" onclick="editInvestment(${inv.id})" style="padding: 0.375rem 0.625rem;">✏️</button>
-                                <button class="btn btn-danger btn-sm" onclick="deleteInvestment(${inv.id})" style="padding: 0.375rem 0.625rem;">🗑️</button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
+            if (investments.length) tbody.innerHTML = investments.map(inv => {
+                const applied = investmentTotalApplied(inv);
+                const profit = (Number(inv.current) || 0) - applied;
+                const returnPct = applied > 0 ? ((profit / applied) * 100).toFixed(2) : '0.00';
+                const aportes = (inv.contributions || []).reduce((a,c) => a + (Number(c.value)||0), 0);
+                return `<tr>
+                    <td>${inv.name}<br><small style="color:var(--text-secondary);">Desde ${formatDate(inv.date)}</small></td>
+                    <td>${inv.bank}</td>
+                    <td><span class="badge">${inv.type}</span></td>
+                    <td>${formatCurrency(Number(inv.initialValue ?? inv.invested) || 0)}<br><small style="color:var(--text-secondary);">Aportes: ${formatCurrency(aportes)}</small></td>
+                    <td style="color:var(--success)">${formatCurrency(Number(inv.current)||0)}</td>
+                    <td style="color:${profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${formatCurrency(profit)}</td>
+                    <td>${returnPct}%</td>
+                    <td><div style="display:flex;gap:.25rem;"><button class="btn btn-outline btn-sm" onclick="editInvestment(${inv.id})">✏️</button><button class="btn btn-danger btn-sm" onclick="deleteInvestment(${inv.id})">🗑️</button></div></td>
+                </tr>`;
             }).join('');
+            renderInvestmentContributions();
+            const contributionDate = document.getElementById('contribution-date');
+            if (contributionDate && !contributionDate.value) contributionDate.value = _todayStr();
+        }
+
+        function renderInvestmentContributions() {
+            const select = document.getElementById('contribution-investment');
+            const tbody = document.getElementById('contributions-table');
+            if (!select || !tbody) return;
+            const previous = select.value;
+            select.innerHTML = investments.map(inv => `<option value="${inv.id}">${inv.name} — ${inv.bank}</option>`).join('');
+            if (investments.some(inv => String(inv.id) === previous)) select.value = previous;
+            const rows = investments.flatMap(inv => (inv.contributions || []).map((c, index) => ({...c, inv, index})))
+                .sort((a,b) => String(b.date).localeCompare(String(a.date)));
+            tbody.innerHTML = rows.length ? rows.map(r => `<tr><td>${formatDate(r.date)}</td><td>${r.inv.name}</td><td>${r.inv.bank}</td><td>${formatCurrency(Number(r.value)||0)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteInvestmentContribution(${r.inv.id},${r.index})">Excluir</button></td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center;padding:1rem;color:var(--text-secondary);">Nenhum aporte registrado</td></tr>';
+        }
+
+        function addInvestmentContribution(e) {
+            e.preventDefault();
+            const id = Number(document.getElementById('contribution-investment').value);
+            const inv = investments.find(i => i.id === id);
+            const value = Number(document.getElementById('contribution-value').value);
+            const date = document.getElementById('contribution-date').value;
+            if (!inv || !(value > 0) || !date) return;
+            inv.contributions = inv.contributions || [];
+            inv.contributions.push({ id: Date.now(), value, date });
+            inv.invested = investmentTotalApplied(inv);
+            inv.current = (Number(inv.current) || 0) + value;
+            AppStorage.setItem('investments', JSON.stringify(investments));
+            e.target.reset();
+            document.getElementById('contribution-date').value = _todayStr();
+            renderInvestments();
+            updateDashboard();
+            renderMonthlyTransactions();
+        }
+
+        function deleteInvestmentContribution(investmentId, index) {
+            const inv = investments.find(i => i.id === investmentId);
+            if (!inv || !confirm('Excluir este aporte? O lançamento correspondente também será atualizado.')) return;
+            const removed = inv.contributions.splice(index, 1)[0];
+            inv.invested = investmentTotalApplied(inv);
+            inv.current = Math.max(0, (Number(inv.current) || 0) - (Number(removed?.value) || 0));
+            AppStorage.setItem('investments', JSON.stringify(investments));
+            renderInvestments();
+            updateDashboard();
+            renderMonthlyTransactions();
         }
 
         function deleteInvestment(id) {
@@ -4871,26 +4941,30 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             });
 
             const invById = new Map(investments.map(i => [i.id, i]));
-            // Remove aportes de investimentos excluídos
             transactions = transactions.filter(t => !t.isInvestment || invById.has(t.investmentId));
-
             invById.forEach(inv => {
-                const index = transactions.findIndex(t => t.isInvestment && t.investmentId === inv.id);
-                const tx = {
-                    id: inv.id * 1000,
-                    type: 'expense',
-                    bank: inv.bank,
+                const initial = Number(inv.initialValue ?? inv.invested) || 0;
+                const baseId = Number(inv.id) * 1000;
+                const txs = [{
+                    id: baseId, type: 'expense', bank: inv.bank,
+                    description: `Valor inicial - ${inv.name || inv.type}`,
+                    category: inv.type, value: initial, date: inv.date || _todayStr(),
+                    status: (inv.date || _todayStr()) > _todayStr() ? 'pending' : 'paid',
+                    isInvestment: true, investmentId: inv.id, investmentEntry: 'initial'
+                }, ...(inv.contributions || []).map((c, index) => ({
+                    id: baseId + index + 1, type: 'expense', bank: inv.bank,
                     description: `Aporte - ${inv.name || inv.type}`,
-                    category: inv.type,
-                    value: Number(inv.invested) || 0,
-                    date: inv.date || _todayStr(),
-                    status: inv.date > _todayStr() ? 'pending' : 'paid',
-                    isInvestment: true,
-                    investmentId: inv.id
-                };
-                if (index === -1) transactions.push(tx); else transactions[index] = tx;
+                    category: inv.type, value: Number(c.value) || 0, date: c.date || _todayStr(),
+                    status: (c.date || _todayStr()) > _todayStr() ? 'pending' : 'paid',
+                    isInvestment: true, investmentId: inv.id, investmentEntry: 'contribution'
+                }))];
+                txs.forEach(tx => {
+                    const index = transactions.findIndex(t => t.isInvestment && t.id === tx.id);
+                    if (index === -1) transactions.push(tx); else transactions[index] = tx;
+                });
+                const validIds = new Set(txs.map(t => t.id));
+                transactions = transactions.filter(t => !(t.isInvestment && t.investmentId === inv.id && !validIds.has(t.id)));
             });
-
             const changed = JSON.stringify(transactions) !== before;
             if (changed) AppStorage.setItem('transactions', JSON.stringify(transactions));
             return changed;
