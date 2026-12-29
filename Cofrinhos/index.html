@@ -41,7 +41,7 @@ nav{left:auto;right:20px;bottom:20px;background:none;border:0;padding:0}nav .aba
 <div id="ring"><div id="money"></div></div>
 <div class="box g" id="res"></div>
 <h2>Todas as metas</h2><div class="box g" id="geral"></div>
-<h2>Total por mês</h2><div class="box" id="meses"></div>
+<h2>Parcelas por mês</h2><div class="box" id="meses" style="max-height:460px;overflow-y:auto"></div>
 <h2>Evolução do valor guardado</h2><div class="box" id="chart"></div>
 <h2>Guardado por planilha</h2><div class="box donut"><div id="pie"></div><div id="leg"></div></div>
 </section>
@@ -62,7 +62,7 @@ let metas=base(),delArm=false;
 let cur=0,ready=false,db=null,path='',arm=0,queue=Promise.resolve();
 function plan(m){const out=[];let sum=0,v=m.ini,left=Object.keys(m.paid).length;
  for(let n=1;n<=2000&&(sum<m.goal||left);n++){
-  const p=m.paid[n];let val=p?p.v:Math.max(0,Math.min(v,m.goal-sum));
+  const p=m.paid[n];let val=p?p.v:m.del?.[n]?0:Math.min(m.edit?.[n]??v,Math.max(0,m.goal-sum));
   if(p)left--;if(val>0){out.push({n,v:val,p});sum+=val}
   v+=v<m.cap?m.inc:m.big}
  return out}
@@ -77,15 +77,57 @@ $('plus').onclick=()=>{const m=metas[cur],x=ready&&plan(m).find(x=>!x.p);if(x)ma
 const soma=m=>Object.values(m.paid).reduce((s,p)=>s+p.v,0),cores=['#1e90ff','#9b3fd6','#f5a623','#2fbf7a','#e5484d','#8d99ae'];
 const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 function novoBtn(){const b=el('button','＋ Novo cofrinho');b.disabled=!ready;b.onclick=()=>$('add').onclick();return b}
+const abertos=new Set();let editando='',excluindo='';
+const NOMES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+// Mês da 1ª parcela de cada cofrinho (definido uma vez e guardado)
+function inicioDe(m){if(!m.inicio){const d=Object.values(m.paid).map(p=>p.d.split('/').reverse().join('-')).sort()[0],h=new Date();
+  m.inicio=d?d.slice(0,7):h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0');if(ready)put('meta'+m.id,m)}
+ return m.inicio}
+const dataValida=t=>{const r=t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!r)return false;const d=new Date(+r[3],r[2]-1,+r[1]);return d.getDate()==+r[1]&&d.getMonth()==r[2]-1&&d.getFullYear()==+r[3]};
+function formParcela(m,x){const f=el('div');f.style.cssText='display:grid;gap:8px;margin-top:6px';
+ const campo=(t,v,ph)=>{const w=el('label',t),i=el('input');i.value=v;i.placeholder=ph;i.inputMode='numeric';w.append(i);f.append(w);return i};
+ const valor=campo('Valor',brl(x.v),'R$ 0,00'),data=campo('Data do pagamento (vazio = pendente)',x.p?x.p.d:'','dd/mm/aaaa'),erro=el('small');
+ valor.oninput=()=>{const c=Number(valor.value.replace(/\D/g,'').slice(0,10));valor.value=c?brl(c/100):''};
+ data.oninput=()=>{const d=data.value.replace(/\D/g,'').slice(0,8);data.value=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('/')};
+ const ok=el('button','Salvar','on'),nao=el('button','Cancelar'),acoes=el('div',null,'row');acoes.append(ok,nao);f.append(erro,acoes);
+ ok.onclick=()=>{const v=Number(valor.value.replace(/\D/g,''))/100,d=data.value;
+  if(!v){erro.textContent='Informe um valor maior que zero.';return}
+  if(d&&!dataValida(d)){erro.textContent='Informe uma data válida (dd/mm/aaaa).';return}
+  if(v!==x.v)(m.edit??={})[x.n]=v;
+  if(d)m.paid[x.n]={v,d};else delete m.paid[x.n];
+  editando='';put('meta'+m.id,m);draw()};
+ nao.onclick=()=>{editando='';draw()};return f}
+function linhaParcela(m,x){const chave=m.id+':'+x.n,d=el('div');d.style.cssText='padding:8px 0 8px 10px;border-top:1px dashed var(--ln)';
+ const topo=el('div',null,'eixo');topo.append(el('span',m.nome+' · '+x.n+'ª parcela'),el('b',brl(x.v)));
+ d.append(topo,el('small',x.p?'✓ Paga em '+x.p.d:'Pendente'));
+ if(editando==chave){d.append(formParcela(m,x));return d}
+ const ed=el('button','Editar'),ex=el('button',excluindo==chave?'Toque de novo para excluir':'Excluir'),acoes=el('div',null,'row');
+ ed.disabled=ex.disabled=!ready;acoes.style.marginTop='6px';acoes.append(ed,ex);d.append(acoes);
+ ed.onclick=()=>{editando=chave;excluindo='';draw()};
+ ex.onclick=()=>{if(excluindo!=chave){excluindo=chave;draw();return}
+  excluindo='';delete m.paid[x.n];if(m.edit)delete m.edit[x.n];(m.del??={})[x.n]=1;put('meta'+m.id,m);draw()};
+ return d}
+function desenharMeses(planos){const porMes={};
+ metas.forEach((m,i)=>{const[a,mm]=inicioDe(m).split('-').map(Number);
+  planos[i].forEach(x=>{const d=new Date(a,mm-1+x.n-1,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');(porMes[k]??=[]).push({m,x})})});
+ const caixa=$('meses'),pos=caixa.scrollTop;
+ const itens=Object.keys(porMes).sort().map(k=>{const[a,mm]=k.split('-'),lista=porMes[k],total=lista.reduce((s,{x})=>s+x.v,0),pago=lista.reduce((s,{x})=>s+(x.p?x.v:0),0),aberto=abertos.has(k);
+  const d=el('div');d.style.borderBottom='1px solid var(--ln)';
+  const b=el('button');b.style.cssText='width:100%;border:0;border-radius:0;padding:9px 0;background:none;text-align:left';b.setAttribute('aria-expanded',aberto);
+  const topo=el('span',null,'eixo');topo.append(el('b',(aberto?'▼ ':'▶ ')+NOMES[mm-1]+' de '+a),el('b',brl(total)));
+  const pe=el('span',null,'eixo');pe.append(el('small',lista.length+(lista.length>1?' parcelas':' parcela')),el('small','Pago: '+brl(pago)),el('small','Falta: '+brl(total-pago)));
+  b.append(topo,pe);b.onclick=()=>{abertos[aberto?'delete':'add'](k);draw()};d.append(b);
+  if(aberto)d.append(...lista.map(({m,x})=>linhaParcela(m,x)));return d});
+ const excluidas=metas.reduce((s,m)=>s+Object.keys(m.del||{}).length,0);
+ if(excluidas){const r=el('button','Restaurar parcelas excluídas ('+excluidas+')');r.style.marginTop='10px';r.disabled=!ready;
+  r.onclick=()=>{metas.forEach(m=>{if(m.del){delete m.del;put('meta'+m.id,m)}});draw()};itens.push(r)}
+ caixa.replaceChildren(...(itens.length?itens:[el('small','Nenhuma parcela prevista.')]));caixa.scrollTop=pos}
 function draw(){
  const m=metas[cur],l=plan(m),paid=l.filter(x=>x.p),acc=soma(m),all=time(l.length,m.days),rest=time(l.length-paid.length,m.days);
  $('tabs').replaceChildren(...metas.map((x,i)=>{const b=el('button',x.nome,i==cur?'on':'');b.onclick=()=>{cur=i;delArm=false;draw();form()};return b}),novoBtn());
  const planos=metas.map(x=>plan(x)),total=metas.reduce((s,x)=>s+x.goal,0),guardado=metas.reduce((s,x)=>s+soma(x),0),
   falta=metas.reduce((s,x)=>s+Math.max(0,x.goal-soma(x)),0),parcelas=planos.reduce((s,p)=>s+p.length,0),pagas=planos.reduce((s,p)=>s+p.filter(x=>x.p).length,0);
- const porMes={};metas.forEach(x=>Object.values(x.paid).forEach(p=>{const[,mm,aa]=p.d.split('/'),k=aa+'-'+mm;(porMes[k]??={v:0,n:0});porMes[k].v+=p.v;porMes[k].n++}));
- const meses=Object.keys(porMes).sort().reverse().map(k=>{const[aa,mm]=k.split('-'),d=el('div',null,'eixo');
-  d.append(el('small',['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][mm-1]+' de '+aa),el('small',porMes[k].n+(porMes[k].n>1?' depósitos':' depósito')),el('b',brl(porMes[k].v)));return d});
- $('meses').replaceChildren(...(meses.length?meses:[el('small','Nenhum depósito registrado ainda.')]));
+ desenharMeses(planos);
  $('geral').replaceChildren();
  [['Total das metas',brl(total)],['Total guardado',brl(guardado)+' ('+Math.floor(total?Math.min(100,guardado/total*100):0)+'%)'],['Falta guardar',brl(falta)],
   ['Total de parcelas',parcelas],['Parcelas pagas',pagas],['Parcelas restantes',parcelas-pagas]].forEach(([t,v])=>cell($('geral'),t,v));
