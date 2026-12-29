@@ -5619,5 +5619,82 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
 
     </script>
 <button id="theme-btn" onclick="toggleTheme()" title="Alternar tema claro/escuro" aria-label="Alternar tema">◐</button>
+<script>
+// ── Máscaras de valor (R$) e data (dd/mm/aaaa) ──────────────────────────
+// O campo mostra o texto formatado, mas .value continua devolvendo
+// "1234.56" e "aaaa-mm-dd", como o restante do app espera.
+(function () {
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    const isoToBr = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '';
+    function brToIso(text) {
+        const m = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!m) return '';
+        const [, d, mo, y] = m;
+        const date = new Date(+y, mo - 1, +d);
+        return date.getFullYear() === +y && date.getMonth() === mo - 1 && date.getDate() === +d ? `${y}-${mo}-${d}` : '';
+    }
+
+    function mask(el, toValue, toText, onType) {
+        const initial = native.get.call(el);
+        el.type = 'text';
+        el.inputMode = 'numeric';
+        el.autocomplete = 'off';
+        Object.defineProperty(el, 'value', {
+            get: () => toValue(native.get.call(el)),
+            set: v => { el.setCustomValidity(''); native.set.call(el, toText(v)); }
+        });
+        el.addEventListener('input', () => onType(el));
+        el.form?.addEventListener('reset', () => el.setCustomValidity(''));
+        if (initial) el.value = initial;
+    }
+
+    ['transaction-installment-value', 'transaction-total', 'transaction-value', 'transaction-current-value',
+     'investment-invested', 'investment-current', 'debt-installment-value', 'debt-total',
+     'monthly-value', 'ceiling-dividend'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.placeholder = 'R$ 0,00';
+        const digits = t => t.replace(/\D/g, '').slice(0, 13);
+        mask(el,
+            text => digits(text) ? (Number(digits(text)) / 100).toFixed(2) : '',
+            v => v === '' || v == null || isNaN(v) ? '' : brl(Number(v)),
+            () => {
+                const d = digits(native.get.call(el));
+                native.set.call(el, Number(d) ? brl(Number(d) / 100) : '');
+                el.dispatchEvent(new Event('change')); // recalcula os totais
+            });
+    });
+
+    document.querySelectorAll('input[type="date"]').forEach(el => {
+        el.placeholder = 'dd/mm/aaaa';
+        el.maxLength = 10;
+        mask(el, brToIso, isoToBr, () => {
+            const d = native.get.call(el).replace(/\D/g, '').slice(0, 8);
+            const text = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
+            native.set.call(el, text);
+            el.setCustomValidity(text && !brToIso(text) ? 'Informe uma data válida (dd/mm/aaaa)' : '');
+        });
+
+        // Botão que mantém o calendário do navegador
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex;gap:.5rem;position:relative';
+        el.before(wrap);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline';
+        button.textContent = '📅';
+        button.setAttribute('aria-label', 'Abrir calendário');
+        const picker = document.createElement('input');
+        picker.type = 'date';
+        picker.tabIndex = -1;
+        picker.style.cssText = 'position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none';
+        button.onclick = () => { picker.value = el.value; try { picker.showPicker(); } catch (e) { picker.focus(); picker.click(); } };
+        picker.onchange = () => { el.value = picker.value; };
+        wrap.append(el, button, picker);
+    });
+})();
+</script>
 </body>
 </html>
