@@ -1783,11 +1783,11 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     <small style="color: var(--text-secondary); font-size: 0.8125rem;">Calculado automaticamente</small>
                 </div>
                 <div class="form-group" id="value-field">
-                    <label class="form-label">Valor (R$)</label>
+                    <label class="form-label" id="transaction-value-label">Valor (R$)</label>
                     <input type="number" step="0.01" class="form-input" id="transaction-value" required>
                 </div>
                 <div class="form-group" id="current-value-field" style="display: none;">
-                    <label class="form-label">Valor Atual / saldo atual (R$)</label>
+                    <label class="form-label" id="transaction-current-value-label">Valor Atual / saldo atual (R$)</label>
                     <input type="number" step="0.01" class="form-input" id="transaction-current-value">
                 </div>
                 <div class="form-group">
@@ -1834,8 +1834,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                     </select>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Valor Inicial (R$)</label>
-                    <input type="number" step="0.01" class="form-input" id="investment-invested" required>
+                    <label class="form-label">Valor Inicial (R$) <span style="color:var(--text-muted);font-weight:400;">(opcional)</span></label>
+                    <input type="number" step="0.01" min="0" class="form-input" id="investment-invested" placeholder="Deixe em branco se ainda não houver saldo inicial">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Valor Atual (R$)</label>
@@ -3590,6 +3590,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             const bankSelect = document.getElementById('transaction-bank');
             const currentValueInput = document.getElementById('transaction-current-value');
             const valueInput = document.getElementById('transaction-value');
+            const valueLabel = document.getElementById('transaction-value-label');
+            const currentValueLabel = document.getElementById('transaction-current-value-label');
             const installmentValueInput = document.getElementById('transaction-installment-value');
             const installmentsInput = document.getElementById('transaction-installments');
             
@@ -3603,6 +3605,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
             totalField.style.display = 'none';
             bankSelect.required = false;
             if (dateLabel) dateLabel.textContent = 'Data';
+            if (valueLabel) valueLabel.textContent = 'Valor (R$)';
+            if (currentValueLabel) currentValueLabel.textContent = 'Valor Atual / saldo atual (R$)';
             currentValueInput.required = false;
             valueInput.required = true;
             installmentValueInput.required = false;
@@ -3616,6 +3620,8 @@ afterDatasetsDraw(c){if(c.config.type!=='doughnut'||!soma(c))return;const a=c.ch
                 if (dateLabel) dateLabel.textContent = 'Data de Vencimento';
             } else if (type === 'investment') {
                 select.innerHTML = topLevelSubcatNames(categories.investimentos.subcategories).map(s => `<option value="${s}">${s}</option>`).join('');
+                if (valueLabel) valueLabel.textContent = 'Saldo Inicial (R$)';
+                if (currentValueLabel) currentValueLabel.textContent = 'Aporte (R$)';
                 bankField.style.display = 'block';
                 currentValueField.style.display = 'block';
                 bankSelect.required = true;
