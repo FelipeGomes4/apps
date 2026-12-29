@@ -104,8 +104,9 @@ function draw(){
   b.append(el('small',x.p?x.p.d:'Marcar'));b.onclick=()=>{if(x.p){delete m.paid[x.n];save();draw()}else marcar(m,x)};return b}))}
 function form(){const m=metas[cur];$('cfg').replaceChildren(...fields.map(([k,t])=>{const w=document.createElement('label');w.textContent=t;
  const e=document.createElement(k=='days'?'select':'input');
- if(k=='days')[[1,'Diária'],[7,'Semanal'],[15,'Quinzenal'],[30,'Mensal']].forEach(o=>e.add(new Option(o[1],o[0])));else if(k=='nome'){e.maxLength=40}else{e.type='number';e.min=k=='goal'||k=='ini'?1:0}
- e.value=m[k];e.disabled=!ready;e.onchange=()=>{if(k=='nome'){m.nome=e.value.trim()||m.nome;e.value=m.nome;save();draw();return}const v=Number(e.value);if(v>=(k=='goal'||k=='ini'?1:0)&&v<=1e7){m[k]=v;save();draw()}else e.value=m[k]};w.append(e);return w}))}
+ if(k=='days')[[1,'Diária'],[7,'Semanal'],[15,'Quinzenal'],[30,'Mensal']].forEach(o=>e.add(new Option(o[1],o[0])));else if(k=='nome'){e.maxLength=40}else{e.inputMode='numeric';e.placeholder='R$ 0,00';
+  e.oninput=()=>{const c=Number(e.value.replace(/\D/g,'').slice(0,10));e.value=c?brl(c/100):''}}
+ const money=!['nome','days'].includes(k);e.value=money?brl(m[k]):m[k];e.disabled=!ready;e.onchange=()=>{if(k=='nome'){m.nome=e.value.trim()||m.nome;e.value=m.nome;save();draw();return}const v=money?Number(e.value.replace(/\D/g,''))/100:Number(e.value);if(v>=(k=='goal'||k=='ini'?1:0)&&v<=1e7){m[k]=v;if(money)e.value=brl(v);save();draw()}else e.value=money?brl(m[k]):m[k]};w.append(e);return w}))}
 function put(key,obj){const data=obj&&JSON.stringify(obj);
  queue=queue.then(async()=>{try{if(db){const d=db.doc(path+key);data?await d.set(JSON.parse(data)):await d.delete()}
   else data?localStorage.setItem(key,data):localStorage.removeItem(key);$('st').textContent=db?'Salvo':'Salvo neste aparelho'}
